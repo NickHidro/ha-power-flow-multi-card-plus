@@ -32,6 +32,13 @@
 >   bank's charge (its `soc` sensor), a consumer's `secondary_info`, and the battery's combined %, which
 >   opens `battery.soc_entity` (editor: "Charge entity (tap on %)"), or with a single bank, that bank's
 >   charge. Hold and double tap are unchanged.
+>- **Power units per circle:** `power_unit: auto | W | kW` on the card and on `grid`, `low_carbon`, `solar`
+>   (with its sources), `battery`, each bank, `home`, `consumers` and each device. A circle without one
+>   follows its group (a bank its battery, a device `consumers`), then the card; the default `auto` is
+>   upstream's W below 1 kW, kW above. `kW` shows 2 decimals below 1 kW (0.43 kW). Editor: the
+>   "Power units" section, plus a field on each bank and device. Energy mode always shows kWh.
+>- **`home.subtract_consumers`** (default `false`; editor: Home → "Subtract consumers"): home's figure less
+>   every top-level consumer that is on, never below 0. The rings still show shares of the whole home.
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:

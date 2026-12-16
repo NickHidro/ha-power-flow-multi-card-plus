@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import {
   actionFromForm, actionToForm, bankFromForm, bankToForm, compact, deviceFromForm, deviceToForm, gridFromForm, gridToForm, moveItem, offOnly, removeItem,
-  replaceItem, withSection, type ActionKey, type ActionName, type BankForm, type DeviceForm, type GridForm,
+  replaceItem, withSection, withUnit, type ActionKey, type ActionName, type BankForm, type DeviceForm, type GridForm,
 } from './editor-config';
 import type { ActionsConfig, BankConfig, CardConfig, DeviceConfig, HassLike, SolarSourceConfig } from './types';
 
@@ -46,6 +46,12 @@ const TEXT = {
     h_device_min: 'Overrides the global minimum power when set',
     parent: 'Parent', h_parent: 'Shown as a small pill on the parent, whose value already includes this one',
     soc_entity: 'Charge entity (tap on %)', h_soc_entity: "Opened by tapping the battery's %; with one bank, that bank's charge when empty",
+    units: 'Power units', unit_card: 'All circles', unit_grid: 'Grid', unit_low_carbon: 'Low-carbon', unit_solar: 'Solar and its sources',
+    unit_battery: 'Battery and its banks', unit_home: 'Home', unit_consumers: 'Consumers',
+    h_unit_card: 'Auto shows W below 1 kW and kW above; energy mode always shows kWh',
+    power_unit: 'Power unit', unit_inherit: 'Same as above', unit_inherit_card: 'Same as all circles', unit_inherit_battery: 'Same as the battery',
+    unit_inherit_consumers: 'Same as consumers', unit_auto: 'Auto (W or kW)', unit_w: 'W', unit_kw: 'kW',
+    subtract_consumers: 'Subtract consumers', h_subtract_consumers: "Home's figure less the consumers that are on; the rings keep the whole home",
     secondary_entity: 'Secondary entity', h_secondary_entity: "Shown above the icon on the device's full-size circle, e.g. a car's charge; a tap on it opens this entity",
     secondary_unit: 'Secondary unit', h_secondary_unit: "The entity's own unit when empty",
     secondary_decimals: 'Secondary decimals', h_secondary_decimals: 'Up to 1 when empty',
@@ -94,6 +100,12 @@ const TEXT = {
     h_device_min: 'Se preenchida, substitui a potência mínima global',
     parent: 'Mãe', h_parent: 'Aparece como pastilha na mãe, cujo valor já inclui este',
     soc_entity: 'Entidade da carga (toque na %)', h_soc_entity: 'Aberta ao tocar na % da bateria; com um só banco, se vazia, a carga desse banco',
+    units: 'Unidades de potência', unit_card: 'Todos os círculos', unit_grid: 'Rede', unit_low_carbon: 'Low-carbon', unit_solar: 'Solar e as suas fontes',
+    unit_battery: 'Bateria e os seus bancos', unit_home: 'Casa', unit_consumers: 'Consumos',
+    h_unit_card: 'Auto mostra W abaixo de 1 kW e kW acima; o modo de energia mostra sempre kWh',
+    power_unit: 'Unidade de potência', unit_inherit: 'Igual ao de cima', unit_inherit_card: 'Igual a todos os círculos', unit_inherit_battery: 'Igual à bateria',
+    unit_inherit_consumers: 'Igual aos consumos', unit_auto: 'Auto (W ou kW)', unit_w: 'W', unit_kw: 'kW',
+    subtract_consumers: 'Subtrair os consumos', h_subtract_consumers: 'O valor da casa sem os consumos ligados; os anéis mantêm a casa inteira',
     secondary_entity: 'Entidade secundária', h_secondary_entity: 'Aparece por cima do ícone no círculo de tamanho normal do aparelho, p. ex. a carga de um carro; tocar-lhe abre esta entidade',
     secondary_unit: 'Unidade secundária', h_secondary_unit: 'Se vazia, a unidade da própria entidade',
     secondary_decimals: 'Casas decimais secundárias', h_secondary_decimals: 'Se vazio, até 1',
@@ -209,6 +221,10 @@ export class PowerFlowMultiCardEditor extends LitElement {
     const cfg = this.config;
     if (!cfg) return nothing;
     const t = this.t;
+    // Fork: a power-unit select; `inherit` (stored as no power_unit) follows the circle's group or the card.
+    const unitSelect = (inherit?: Key) => ({ select: { mode: 'dropdown', options: [
+      ...(inherit ? [{ value: 'inherit', label: t(inherit) }] : []),
+      { value: 'auto', label: t('unit_auto') }, { value: 'W', label: t('unit_w') }, { value: 'kW', label: t('unit_kw') }] } });
     const solar: NonNullable<CardConfig['solar']> = cfg.solar ?? { sources: [] };
     const sources = solar.sources ?? [];
     const banks = cfg.battery?.banks ?? [];
@@ -222,12 +238,13 @@ export class PowerFlowMultiCardEditor extends LitElement {
 
     const setSolar = (patch: { entity?: string; energy?: string; sources?: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean }) => {
       const next = {
-        entity: solar.entity, energy: solar.energy, sources, show_idle_sources: solar.show_idle_sources, name_inside: solar.name_inside, show_name: solar.show_name, ...patch,
+        entity: solar.entity, energy: solar.energy, sources, show_idle_sources: solar.show_idle_sources, name_inside: solar.name_inside, show_name: solar.show_name,
+        power_unit: solar.power_unit, ...patch,
       };
       const list = next.sources ?? [];
       this.emit(withSection(cfg, 'solar', next.entity || next.energy || list.length
         ? {
-          ...compact({ entity: next.entity, energy: next.energy, show_idle_sources: next.show_idle_sources }),
+          ...compact({ entity: next.entity, energy: next.energy, show_idle_sources: next.show_idle_sources, power_unit: next.power_unit }),
           ...offOnly({ show_name: next.show_name, name_inside: next.name_inside }), sources: list,
         }
         : undefined));
@@ -236,12 +253,12 @@ export class PowerFlowMultiCardEditor extends LitElement {
       const b = cfg.battery;
       const next = {
         banks, name_inside: b?.name_inside, show_name: b?.show_name, grid_link: b?.grid_link,
-        show_bank_names: b?.show_bank_names, bank_names_inside: b?.bank_names_inside, soc_entity: b?.soc_entity,
+        show_bank_names: b?.show_bank_names, bank_names_inside: b?.bank_names_inside, soc_entity: b?.soc_entity, power_unit: b?.power_unit,
         tap_action: b?.tap_action, hold_action: b?.hold_action, double_tap_action: b?.double_tap_action, ...patch,
       };
       this.emit(withSection(cfg, 'battery', next.banks.length
         ? { banks: next.banks, ...offOnly({ show_name: next.show_name, name_inside: next.name_inside, grid_link: next.grid_link, show_bank_names: next.show_bank_names }),
-          ...(next.bank_names_inside ? { bank_names_inside: true } : {}), ...compact({ soc_entity: next.soc_entity }),
+          ...(next.bank_names_inside ? { bank_names_inside: true } : {}), ...compact({ soc_entity: next.soc_entity, power_unit: next.power_unit }),
           ...compact({ tap_action: next.tap_action, hold_action: next.hold_action, double_tap_action: next.double_tap_action }) }
         : undefined));
     };
@@ -279,7 +296,8 @@ export class PowerFlowMultiCardEditor extends LitElement {
     const batteryActions = actionForm(cfg.battery, 'h_tap_entity', 'h_hold_entity');
     /** A bank: its entities, then its own actions in a collapsed panel. The entity form knows nothing of the actions, so they are carried over. */
     const bankBody = (b: BankConfig, i: number): TemplateResult => {
-      const f = bankToForm(b);
+      // Fork: an unset unit shows as "same as the battery".
+      const f = { ...bankToForm(b), power_unit: b.power_unit ?? 'inherit' };
       const { tap_action, hold_action, double_tap_action, ...entities } = b;
       const a = actionForm(b, 'h_bank_tap_entity', 'h_bank_hold_entity');
       return html`
@@ -292,10 +310,10 @@ export class PowerFlowMultiCardEditor extends LitElement {
     const setGrid = (next: CardConfig['grid']) => {
       // Read the latest config: two changes can land before the next render.
       const current = this.config ?? cfg;
-      const { show_name, name_inside, energy, ...rest } = {
-        show_name: current.grid?.show_name, name_inside: current.grid?.name_inside, energy: current.grid?.energy, ...next,
+      const { show_name, name_inside, energy, power_unit, ...rest } = {
+        show_name: current.grid?.show_name, name_inside: current.grid?.name_inside, energy: current.grid?.energy, power_unit: current.grid?.power_unit, ...next,
       };
-      this.emit(withSection(current, 'grid', { ...rest, ...(energy ? { energy } : {}), ...offOnly({ show_name, name_inside }) }));
+      this.emit(withSection(current, 'grid', { ...rest, ...(energy ? { energy } : {}), ...offOnly({ show_name, name_inside }), ...compact({ power_unit }) }));
     };
     const setConsumers = (s: Data, list: DeviceConfig[]) => {
       const { show_name, name_inside, show_percent, ...rest } = s;
@@ -321,6 +339,7 @@ export class PowerFlowMultiCardEditor extends LitElement {
         ? { name: 'capacity_entity', selector: { entity: { filter: { domain: ['sensor', 'number', 'input_number'] } } }, helper: 'h_capacity_entity' }
         : { name: 'capacity', selector: { number: { min: 0, step: 0.1, mode: 'box', unit_of_measurement: 'kWh' } } },
       { name: 'invert', selector: { boolean: {} } },
+      { name: 'power_unit', selector: unitSelect('unit_inherit_battery') },
       ...energyField('energy_charge'), ...energyField('energy_discharge'),
     ];
     const deviceSchema: Schema[] = [
@@ -334,6 +353,7 @@ export class PowerFlowMultiCardEditor extends LitElement {
       { name: 'secondary_entity', selector: { entity: {} }, helper: 'h_secondary_entity' },
       { name: 'secondary_unit', selector: { text: {} }, helper: 'h_secondary_unit' },
       { name: 'secondary_decimals', selector: { number: { min: 0, max: 6, mode: 'box' } }, helper: 'h_secondary_decimals' },
+      { name: 'power_unit', selector: unitSelect('unit_inherit_consumers') },
     ];
     // A child can hang from any other top-level device (one level only).
     const withParent = (d: DeviceConfig): Schema[] => [...deviceSchema, {
@@ -386,7 +406,8 @@ export class PowerFlowMultiCardEditor extends LitElement {
           show_name: cfg.low_carbon?.show_name !== false, name_inside: cfg.low_carbon?.name_inside !== false,
         }, [{ name: 'entity', selector: sensor }, ...nameOptions],
           (v) => this.emit(withSection(this.config ?? cfg, 'low_carbon', v.entity
-            ? { entity: v.entity as string, ...offOnly({ show_name: v.show_name as boolean | undefined, name_inside: v.name_inside as boolean | undefined }) }
+            ? { entity: v.entity as string, ...offOnly({ show_name: v.show_name as boolean | undefined, name_inside: v.name_inside as boolean | undefined }),
+              ...compact({ power_unit: (this.config ?? cfg).low_carbon?.power_unit }) }
             : undefined)), { entity: 'fossil', ...nameLabels })}`)}
 
       ${this.panel('solar', 'mdi:solar-power', html`
@@ -419,13 +440,19 @@ export class PowerFlowMultiCardEditor extends LitElement {
           (v) => setBattery({ tap_action: undefined, hold_action: undefined, double_tap_action: undefined, ...actionsFromForm(v) }),
           batteryActions.labels)) : nothing}`)}
 
-      ${this.panel('home', 'mdi:home', this.form('home', { ...compact({ entity: cfg.home?.entity, energy: cfg.home?.energy }), show_consumers: cfg.home?.show_consumers !== false },
+      ${this.panel('home', 'mdi:home', this.form('home', {
+        ...compact({ entity: cfg.home?.entity, energy: cfg.home?.energy }), show_consumers: cfg.home?.show_consumers !== false,
+        subtract_consumers: cfg.home?.subtract_consumers === true,
+      },
         [{ name: 'entity', selector: sensor, helper: 'h_home' }, ...energyField('energy', 'h_home'),
-          { name: 'show_consumers', selector: { boolean: {} }, helper: 'h_show_consumers' }],
+          { name: 'show_consumers', selector: { boolean: {} }, helper: 'h_show_consumers' },
+          { name: 'subtract_consumers', selector: { boolean: {} }, helper: 'h_subtract_consumers' }],
         (v) => {
           const home = {
             ...compact({ entity: v.entity as string | undefined, energy: v.energy as string | undefined }),
             ...offOnly({ show_consumers: v.show_consumers as boolean | undefined }),
+            ...(v.subtract_consumers ? { subtract_consumers: true } : {}),
+            ...compact({ power_unit: (this.config ?? cfg).home?.power_unit }),
           };
           this.emit(withSection(cfg, 'home', Object.keys(home).length ? home : undefined));
         }, { entity: 'home_entity', energy: 'home_energy' }))}
@@ -434,10 +461,41 @@ export class PowerFlowMultiCardEditor extends LitElement {
         ${this.form('consumers', { ...settings, show_name: consumers.show_name !== false, name_inside: consumers.name_inside !== false, show_percent: consumers.show_percent !== false },
           consumerSchema, (v) => setConsumers(v, devices), { show_name: 'show_names' })}
         ${this.list<DeviceConfig>('devices', devices, (d) => this.name(d.entity, d.name),
-          (d, i) => this.form(`device-${i}`, deviceToForm(d), withParent(d),
+          (d, i) => this.form(`device-${i}`, { ...deviceToForm(d), power_unit: d.power_unit ?? 'inherit' }, withParent(d),
             (v) => setConsumers(settings, replaceItem(devices, i, deviceFromForm(v as DeviceForm)))),
           (list) => setConsumers(settings, list), () => ({ entity: '', color: PALETTE[devices.length % PALETTE.length] }))}`)}
+
+      ${this.panel('units', 'mdi:flash', this.unitsForm(cfg, unitSelect))}
     `;
+  }
+
+  /** Fork: one select per main circle; banks and consumers also have their own in their forms. */
+  private unitsForm(cfg: CardConfig, unitSelect: (inherit?: Key) => Record<string, unknown>): TemplateResult {
+    const own = (u: string | undefined) => u ?? 'inherit';
+    const rows: [string, boolean, string | undefined][] = [
+      ['grid', true, cfg.grid?.power_unit], ['low_carbon', !!cfg.low_carbon, cfg.low_carbon?.power_unit],
+      ['solar', !!cfg.solar, cfg.solar?.power_unit], ['battery', !!cfg.battery, cfg.battery?.power_unit],
+      ['home', true, cfg.home?.power_unit], ['consumers', !!cfg.consumers, cfg.consumers?.power_unit],
+    ];
+    const shown = rows.filter(([, on]) => on);
+    const data = { card: cfg.power_unit ?? 'auto', ...Object.fromEntries(shown.map(([k, , u]) => [k, own(u)])) };
+    const schema: Schema[] = [
+      { name: 'card', selector: unitSelect(), helper: 'h_unit_card' },
+      ...shown.map(([k]) => ({ name: k, selector: unitSelect('unit_inherit_card') })),
+    ];
+    const labels = Object.fromEntries([['card', 'unit_card'], ...shown.map(([k]) => [k, `unit_${k}`])]) as Partial<Record<string, Key>>;
+    return this.form('units', data, schema, (v) => {
+      let next = this.config ?? cfg;
+      next = withSection(next, 'power_unit', v.card === 'W' || v.card === 'kW' ? v.card : undefined);
+      next = withSection(next, 'grid', withUnit(next.grid, v.grid));
+      if (next.low_carbon) next = withSection(next, 'low_carbon', withUnit(next.low_carbon, v.low_carbon));
+      if (next.solar) next = withSection(next, 'solar', withUnit(next.solar, v.solar));
+      if (next.battery) next = withSection(next, 'battery', withUnit(next.battery, v.battery));
+      if (next.consumers) next = withSection(next, 'consumers', withUnit(next.consumers, v.consumers));
+      const home = withUnit(next.home ?? {}, v.home);
+      next = withSection(next, 'home', Object.keys(home).length ? home : undefined);
+      this.emit(next);
+    }, labels);
   }
 
   static styles = css`

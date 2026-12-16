@@ -7,13 +7,14 @@ import './editor';
 import { bankNameMode, bankPowerLine, FULL_BANK_R, insideNameLine } from './bank-pills';
 import { EnergyStore } from './energy';
 import { secondaryText } from './secondary-info';
+import { circleUnits, formatPowerIn, homeFigure } from './power-units';
 import { batterySocEntity, tapZone, tappedEntity } from './tap-zones';
 import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
 import { consumerMin, normalizeConfig, readEnergyState, readState } from './readings';
 import { COLORS, styles } from './styles';
-import type { ActionConfig, CardConfig, HassLike, Readings } from './types';
-import { dotDuration, ENERGY_REF_KWH, formatEnergy, formatPower, truncate } from './units';
+import type { ActionConfig, CardConfig, HassLike, PowerUnit, Readings } from './types';
+import { dotDuration, ENERGY_REF_KWH, formatEnergy, truncate } from './units';
 
 /** Below this total (W, or kWh today in energy mode) solar counts as idle and its source pills are hidden. */
 const IDLE_SOLAR_W = 10;
@@ -411,7 +412,7 @@ export class PowerFlowMultiCard extends LitElement {
     g: Geometry, cfg: CardConfig, on: Readings['consumers'], visible: Readings['consumers'], slots: Slot[], vb: { width: number; height: number },
     shown: { solarPills: Circle[]; bankPills: Circle[]; hasSolar: boolean; hasBattery: boolean; hasLowCarbon: boolean; solarName: NameMode; batteryName: NameMode },
     paths: SVGTemplateResult[], nodes: SVGTemplateResult[],
-    fmt: (w: number | null) => string,
+    fmtFor: (entity: string) => (w: number | null) => string,
   ): Circle[] {
     const placed: Circle[] = [];
     if (!on.length) return placed;
@@ -440,6 +441,7 @@ export class PowerFlowMultiCard extends LitElement {
         obstacles.segments.push({ x0: p.x, y0: p.y, x1: s.x, y1: s.y });
         paths.push(this.flow(`child-${i}-${j}`, `M${r1(p.x + ux * p.r)},${r1(p.y + uy * p.r)} L${r1(s.x - ux * s.r)},${r1(s.y - uy * s.r)}`,
           c.color, c.w ?? 0, { kind: 'child', r: 2 }));
+        const fmt = fmtFor(c.entity);
         const lines: Line[] = [{ text: fmt(c.w) }];
         if (cfg.consumers?.show_percent !== false && parent.w) lines.push(nameLine(`${Math.round(((c.w ?? 0) / parent.w) * 100)}%`, 7));
         nodes.push(this.node('child', this.deviceEntity(cfg, c.entity), s, c.color, lines,
@@ -490,7 +492,10 @@ export class PowerFlowMultiCard extends LitElement {
     const solarActive = cfg.solar?.show_idle_sources || (r.solarTotal ?? 0) >= (energy ? IDLE_SOLAR_KWH : IDLE_SOLAR_W);
     const solarPills = solarActive ? g.solarPills(r.solarSources.length) : [];
     const bankPills = g.bankPills(r.banks.length);
-    const fmt = (w: number | null | undefined) => (w === null || w === undefined ? DASH : energy ? formatEnergy(w) : formatPower(w));
+    // Fork: each circle formats power in its own unit (power-units.ts).
+    const units = circleUnits(cfg);
+    const fmtIn = (u: PowerUnit) => (w: number | null | undefined) => (w === null || w === undefined ? DASH : energy ? formatEnergy(w) : formatPowerIn(w, u));
+    const fmt = fmtIn(units.card);
     // In energy mode home is only computed once every flow it comes from is known, so a missing answer shows a dash, not 0.
     const flowsKnown = r.gridImport !== null && r.gridExport !== null && (!hasSolar || r.solarTotal !== null)
       && (!hasBattery || (r.batteryCharge !== null && r.batteryDischarge !== null));
@@ -536,7 +541,7 @@ export class PowerFlowMultiCard extends LitElement {
     if (hasLowCarbon) {
       const lowCarbonName = nameMode(cfg.low_carbon);
       nodes.push(this.node('low-carbon', cfg.low_carbon!.entity, lowCarbon, COLORS.lowCarbon, [
-        { text: energy ? fmt(r.lowCarbon) : r.fossilPct === null ? DASH : fmt(f.lowCarbon) },
+        { text: energy ? fmt(r.lowCarbon) : r.fossilPct === null ? DASH : fmtIn(units.lowCarbon)(f.lowCarbon) },
         ...(lowCarbonName === 'inside' ? [nameLine('Low-carbon', 8)] : []),
       ], {
         label: lowCarbonName === 'outside' ? 'Low-carbon' : undefined, icon: 'mdi:leaf', fontSize: 11, strokeWidth: 2.5,
@@ -546,8 +551,8 @@ export class PowerFlowMultiCard extends LitElement {
     const gridEntity = tapEntity(typeof cfg.grid.entity === 'string' ? cfg.grid.entity : cfg.grid.entity.consumption, cfg.grid.energy?.consumption);
     const gridName = nameMode(cfg.grid);
     nodes.push(this.node('grid', gridEntity, grid, COLORS.gridImport, [
-      { text: `${g.gridArrows.export} ${fmt(r.gridExport)}`, color: COLORS.gridExport },
-      { text: `${g.gridArrows.import} ${fmt(r.gridImport)}`, color: COLORS.gridImport },
+      { text: `${g.gridArrows.export} ${fmtIn(units.grid)(r.gridExport)}`, color: COLORS.gridExport },
+      { text: `${g.gridArrows.import} ${fmtIn(units.grid)(r.gridImport)}`, color: COLORS.gridImport },
       ...(gridName === 'inside' ? [nameLine('Grid', 9)] : []),
     ], {
       label: gridName === 'outside' ? 'Grid' : undefined, labelBelow: true, labelAt: g.labels.grid, icon: 'mdi:transmission-tower',
@@ -555,22 +560,22 @@ export class PowerFlowMultiCard extends LitElement {
     }));
     if (hasSolar) {
       nodes.push(this.node('solar', tapEntity(cfg.solar!.entity ?? r.solarSources[0]?.entity, cfg.solar!.energy ?? cfg.solar!.sources[0]?.energy), solar, COLORS.solar,
-        solarName === 'inside' ? [{ text: fmt(r.solarTotal) }, nameLine('Solar', 10)] : [{ text: fmt(r.solarTotal) }],
+        solarName === 'inside' ? [{ text: fmtIn(units.solar)(r.solarTotal) }, nameLine('Solar', 10)] : [{ text: fmtIn(units.solar)(r.solarTotal) }],
         { title: 'Solar', icon: 'mdi:solar-power', fontSize: 13, strokeWidth: 2.5, iconScale: solarName === 'inside' ? 0.45 : 0.5 }));
       solarPills.forEach((p, i) => {
         const s = r.solarSources[i];
         // Power shows a missing source as 0 W, as before; energy shows a dash.
-        const value = fmt(energy ? s.w : s.w ?? 0);
+        const value = fmtIn(units.solar)(energy ? s.w : s.w ?? 0);
         nodes.push(this.node('solar-source', tapEntity(s.entity, cfg.solar!.sources[i]?.energy), p, COLORS.solar, [{ text: value }],
-          { title: `${s.name}: ${fmt(s.w)}`, fontSize: energy ? pillFont(value, p.r, 8) : Math.min(8, p.r * 0.62), strokeWidth: 1.5 }));
+          { title: `${s.name}: ${fmtIn(units.solar)(s.w)}`, fontSize: energy ? pillFont(value, p.r, 8) : Math.min(8, p.r * 0.62), strokeWidth: 1.5 }));
       });
     }
     if (hasBattery) {
       nodes.push(this.node('battery', tapEntity(r.banks[0]?.entity, cfg.battery!.banks[0]?.energy?.discharge), battery, COLORS.batteryDischarge, [
         { text: r.batterySoc === null ? DASH : `${Math.round(r.batterySoc)}%`, entity: batterySocEntity(cfg.battery) },
         // As in power-flow-card-plus: ↑ energy leaving the battery (discharge), ↓ entering it (charge).
-        { text: `↑ ${fmt(r.batteryDischarge)}`, color: COLORS.batteryDischarge },
-        { text: `↓ ${fmt(r.batteryCharge)}`, color: COLORS.batteryCharge },
+        { text: `↑ ${fmtIn(units.battery)(r.batteryDischarge)}`, color: COLORS.batteryDischarge },
+        { text: `↓ ${fmtIn(units.battery)(r.batteryCharge)}`, color: COLORS.batteryCharge },
         ...(batteryName === 'inside' ? [nameLine('Battery', 9)] : []),
       ], {
         title: 'Battery', fontSize: 11, strokeWidth: 2.5, icon: batteryIcon(r.batterySoc), iconColor: 'var(--primary-text-color)',
@@ -582,18 +587,19 @@ export class PowerFlowMultiCard extends LitElement {
         const b = r.banks[i];
         const bank = cfg.battery!.banks[i];
         const soc = b.soc === null ? DASH : `${Math.round(b.soc)}%`;
+        const fmtBank = fmtIn(units.bank(i));
         // Fork: full-size circles get the icon, the power and the name (bank-pills.ts).
         const full = p.r >= FULL_BANK_R;
         const names = bankNameMode(cfg.battery);
         const w = energy ? (b.discharge ?? 0) - (b.charge ?? 0) : b.w;
         const lines: Line[] = full
-          ? [{ text: soc, size: 11, entity: bank.soc }, bankPowerLine(energy && b.discharge === null && b.charge === null ? null : w, fmt,
+          ? [{ text: soc, size: 11, entity: bank.soc }, bankPowerLine(energy && b.discharge === null && b.charge === null ? null : w, fmtBank,
             { discharge: COLORS.batteryDischarge, charge: COLORS.batteryCharge }),
           ...(names === 'inside' ? [insideNameLine(truncate(b.name, 12), NAME_COLOR)] : [])]
           : [{ text: soc }];
         nodes.push(this.node('bank', tapEntity(b.entity, bank.energy?.discharge), p, COLORS.batteryDischarge, lines,
           {
-            title: energy ? `${b.name}: ${soc} · ↑ ${fmt(b.discharge)} · ↓ ${fmt(b.charge)}` : `${b.name}: ${soc} · ${fmt(b.w)}`,
+            title: energy ? `${b.name}: ${soc} · ↑ ${fmtBank(b.discharge)} · ↓ ${fmtBank(b.charge)}` : `${b.name}: ${soc} · ${fmtBank(b.w)}`,
             fontSize: full ? 10 : Math.min(10, p.r * 0.62), strokeWidth: full ? 2 : 1.5,
             ...(full ? { icon: batteryIcon(b.soc), iconColor: 'var(--primary-text-color)', iconScale: names === 'inside' ? 0.3 : 0.36, linesAboveIcon: 1 } : {}),
             label: full && names === 'below' ? truncate(b.name, 14) : undefined, labelBelow: true,
@@ -617,11 +623,12 @@ export class PowerFlowMultiCard extends LitElement {
       // Fork: a secondary value above the icon on full-size circles, sized like a bank's charge (secondary-info.ts).
       const info = cfg.consumers?.devices.find((d) => d.entity === c.entity)?.secondary_info;
       const second = big ? secondaryText(this.hass!, info) : undefined;
-      const main: Line[] = inside ? [{ text: fmt(c.w) }, nameLine(name, Math.min(9, CONSUMER_NAME_WIDTH / (name.length * 0.55)))] : [{ text: fmt(c.w) }];
+      const fmtC = fmtIn(units.device(c.entity));
+      const main: Line[] = inside ? [{ text: fmtC(c.w) }, nameLine(name, Math.min(9, CONSUMER_NAME_WIDTH / (name.length * 0.55)))] : [{ text: fmtC(c.w) }];
       nodes.push(this.node('consumer', this.deviceEntity(cfg, c.entity), s, c.color, second === undefined ? main : [{ text: second, size: 11, entity: info?.entity }, ...main], {
         label: outside ? truncate(c.name, s.col === undefined ? 16 : big ? 11 : 9) : undefined, labelSize: big ? undefined : 8,
         hoverName: showName ? undefined : c.name,
-        title: `${c.name}: ${fmt(c.w)}${second === undefined ? '' : ` · ${second}`}`, labelBelow: s.labelBelow,
+        title: `${c.name}: ${fmtC(c.w)}${second === undefined ? '' : ` · ${second}`}`, labelBelow: s.labelBelow,
         iconScale: second === undefined ? (inside ? 0.42 : undefined) : (inside ? 0.3 : 0.36), linesAboveIcon: second === undefined ? 0 : 1,
         icon: big ? c.icon ?? 'mdi:flash' : undefined, fontSize: big ? 10 : 8,
       }));
@@ -631,7 +638,7 @@ export class PowerFlowMultiCard extends LitElement {
     if (cfg.home?.show_consumers !== false && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
 
     const homeLayout = PowerFlowMultiCard.iconLayout(home, [], [13], 0.5);
-    const childCircles = this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, fmt);
+    const childCircles = this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, (entity) => fmtIn(units.device(entity)));
 
     // Trim the empty band above the topmost circle or name, e.g. when no name sits above the drawing.
     // Solar pills count even while hidden, so the card does not change size as solar goes idle.
@@ -659,7 +666,7 @@ export class PowerFlowMultiCard extends LitElement {
           <title>Home</title>
           <circle class="bg" cx=${home.x} cy=${home.y} r=${home.r - 2}></circle>
           ${this.icon(home, 'mdi:home', undefined, homeLayout)}
-          <text class="value" x=${home.x} y=${homeLayout.baselines[0]} font-size="13">${fmt(homeW)}</text>
+          <text class="value" x=${home.x} y=${homeLayout.baselines[0]} font-size="13">${fmtIn(units.home)(homeFigure(homeW, r.consumers, cfg.home?.subtract_consumers))}</text>
         </g>
         ${nodes}
         ${rings}

@@ -1,4 +1,6 @@
 export type PowerEntity = string | { consumption: string; production: string };
+/** Fork: how power is shown: auto (W below 1 kW, kW above), always W, or always kW (power-units.ts). */
+export type PowerUnit = 'auto' | 'W' | 'kW';
 export type BankPower = string | { charge: string; discharge: string };
 /** Energy counters (kWh): energy has no signed readings, so grid and banks always take two. */
 export interface EnergyPair { consumption: string; production: string }
@@ -6,12 +8,13 @@ export interface BankEnergy { charge: string; discharge: string }
 
 export interface SolarSourceConfig { entity: string; name?: string; icon?: string; energy?: string }
 /** capacity: kWh, or an entity that reports it (Wh, kWh or MWh). */
-export interface BankConfig extends ActionsConfig { power: BankPower; soc: string; name?: string; capacity?: number | string; invert?: boolean; energy?: BankEnergy }
+export interface BankConfig extends ActionsConfig { power: BankPower; soc: string; name?: string; capacity?: number | string; invert?: boolean; energy?: BankEnergy; power_unit?: PowerUnit }
 /** Fork: a second entity shown above a consumer's icon (e.g. a car's charge); unit and decimals optional. */
 export interface SecondaryInfoConfig { entity: string; unit_of_measurement?: string; decimals?: number }
 export interface DeviceConfig {
   entity: string; name?: string; color?: string; icon?: string; min_power?: number; parent?: string; energy?: string; min_energy?: number;
   secondary_info?: SecondaryInfoConfig;
+  power_unit?: PowerUnit;
 }
 
 /** What a tap, long press or double tap does; a subset of the Home Assistant actions. */
@@ -38,6 +41,8 @@ export interface ConsumersConfig {
   name_inside?: boolean;
   /** Child share as a percentage on each child pill (default true). */
   show_percent?: boolean;
+  /** Fork: unit for consumers without their own. */
+  power_unit?: PowerUnit;
   devices: DeviceConfig[];
 }
 
@@ -51,9 +56,11 @@ export interface CardConfig {
   link_dashboard?: boolean;
   /** All text in bold (default false). */
   bold?: boolean;
-  grid: { entity: PowerEntity; energy?: EnergyPair; invert?: boolean; show_name?: boolean; name_inside?: boolean };
-  low_carbon?: { entity: string; show_name?: boolean; name_inside?: boolean };
-  solar?: { entity?: string; energy?: string; sources: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean };
+  /** Fork: unit for every circle without its own (default auto). */
+  power_unit?: PowerUnit;
+  grid: { entity: PowerEntity; energy?: EnergyPair; invert?: boolean; show_name?: boolean; name_inside?: boolean; power_unit?: PowerUnit };
+  low_carbon?: { entity: string; show_name?: boolean; name_inside?: boolean; power_unit?: PowerUnit };
+  solar?: { entity?: string; energy?: string; sources: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean; power_unit?: PowerUnit };
   /**
    * grid_link: flows between battery and grid (default true); false drops them and their line.
    * tap_action: what a tap on the battery circle does (default: more-info of the first bank's power).
@@ -68,9 +75,15 @@ export interface CardConfig {
     bank_names_inside?: boolean;
     /** Fork: what a tap on the battery's % opens (default: the bank's charge when there is one bank). */
     soc_entity?: string;
+    /** Fork: unit of the battery circle, and of banks without their own. */
+    power_unit?: PowerUnit;
   };
   /** show_consumers: inner ring with the visible consumers' shares of home (default true). */
-  home?: { entity?: string; energy?: string; show_consumers?: boolean };
+  home?: {
+    entity?: string; energy?: string; show_consumers?: boolean; power_unit?: PowerUnit;
+    /** Fork: home's figure less the top-level consumers that are on (default false; the rings keep the whole home). */
+    subtract_consumers?: boolean;
+  };
   consumers?: ConsumersConfig;
 }
 

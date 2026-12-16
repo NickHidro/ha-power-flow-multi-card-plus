@@ -1,4 +1,4 @@
-import type { ActionConfig, BankConfig, CardConfig, DeviceConfig } from './types';
+import type { PowerUnit, ActionConfig, BankConfig, CardConfig, DeviceConfig } from './types';
 
 /** Pure conversions between the YAML config and the flat data each ha-form edits. */
 
@@ -46,6 +46,12 @@ export function offOnly<T extends Record<string, unknown>>(o: T): Partial<T> {
 
 export type PowerMode = 'single' | 'split';
 
+/** Fork: a section with its `power_unit` set, or removed for 'inherit' / undefined (the form's "same as …"). */
+export function withUnit<T extends { power_unit?: PowerUnit }>(section: T, unit: string | undefined): T {
+  const { power_unit: _old, ...rest } = section;
+  return (unit === 'auto' || unit === 'W' || unit === 'kW' ? { ...rest, power_unit: unit } : rest) as T;
+}
+
 export interface GridForm { mode: PowerMode; entity?: string; consumption?: string; production?: string; invert?: boolean }
 
 export function gridToForm(grid: CardConfig['grid'] | undefined): GridForm {
@@ -70,6 +76,8 @@ export interface BankForm {
   energy_charge?: string; energy_discharge?: string;
   /** The capacity is either typed in (kWh) or read from an entity. */
   capacity_mode?: 'value' | 'entity'; capacity?: number; capacity_entity?: string;
+  /** Fork: 'inherit' (same as the battery), auto, W or kW. */
+  power_unit?: string;
 }
 
 export function bankToForm(b: BankConfig): BankForm {
@@ -82,6 +90,7 @@ export function bankToForm(b: BankConfig): BankForm {
     : { capacity_mode: 'value' as const, capacity: b.capacity };
   return compact({
     ...power, soc: b.soc, name: b.name, ...capacity, invert: b.invert, energy_charge: b.energy?.charge, energy_discharge: b.energy?.discharge,
+    power_unit: b.power_unit,
   }) as BankForm;
 }
 
@@ -90,7 +99,7 @@ export function bankFromForm(f: BankForm): BankConfig {
   // An empty entity is kept, so the form stays on the sensor until one is picked.
   const capacity = f.capacity_mode === 'entity' ? { capacity: f.capacity_entity ?? '' } : compact({ capacity: f.capacity });
   const energy = f.energy_charge || f.energy_discharge ? { energy: { charge: f.energy_charge ?? '', discharge: f.energy_discharge ?? '' } } : {};
-  return { power, soc: f.soc ?? '', ...compact({ name: f.name }), ...capacity, ...compact({ invert: f.invert }), ...energy };
+  return withUnit<BankConfig>({ power, soc: f.soc ?? '', ...compact({ name: f.name }), ...capacity, ...compact({ invert: f.invert }), ...energy }, f.power_unit);
 }
 
 export type ActionKey = 'tap' | 'hold' | 'double_tap';
@@ -125,17 +134,20 @@ export function actionFromForm(f: Record<string, unknown>, key: ActionKey, fallb
 export interface DeviceForm {
   entity?: string; name?: string; icon?: string; color?: Rgb; min_power?: number; parent?: string; energy?: string; min_energy?: number;
   secondary_entity?: string; secondary_unit?: string; secondary_decimals?: number;
+  /** Fork: 'inherit' (same as consumers), auto, W or kW. */
+  power_unit?: string;
 }
 
 export function deviceToForm(d: DeviceConfig): DeviceForm {
   return compact({
     entity: d.entity, name: d.name, color: hexToRgb(d.color), icon: d.icon, min_power: d.min_power, parent: d.parent, energy: d.energy, min_energy: d.min_energy,
     secondary_entity: d.secondary_info?.entity, secondary_unit: d.secondary_info?.unit_of_measurement, secondary_decimals: d.secondary_info?.decimals,
+    power_unit: d.power_unit,
   }) as DeviceForm;
 }
 
 export function deviceFromForm(f: DeviceForm): DeviceConfig {
-  return {
+  return withUnit<DeviceConfig>({
     entity: f.entity ?? '',
     ...compact({ name: f.name, color: rgbToHex(f.color), icon: f.icon, min_power: f.min_power, parent: f.parent, energy: f.energy, min_energy: f.min_energy }),
     // Fork: the secondary entity's fields fold into secondary_info; its unit and decimals only count with an entity.
@@ -146,7 +158,7 @@ export function deviceFromForm(f: DeviceForm): DeviceConfig {
         ...(typeof f.secondary_decimals === 'number' ? { decimals: f.secondary_decimals } : {}),
       },
     } : {}),
-  };
+  }, f.power_unit);
 }
 
 /** Returns a copy of the config with one top-level section replaced, or removed when undefined. */
