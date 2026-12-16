@@ -5,6 +5,7 @@ import { geometryFor, type Geometry, type Label } from './geometry';
 import { PILL_R, placeSatellite, type Circle, type Obstacles, type Pt, type Rect, type Slot } from './layout';
 import './editor';
 import { EnergyStore } from './energy';
+import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
 import { consumerMin, normalizeConfig, readEnergyState, readState } from './readings';
 import { COLORS, styles } from './styles';
@@ -402,8 +403,9 @@ export class PowerFlowMultiCard extends LitElement {
     shown: { solarPills: Circle[]; bankPills: Circle[]; hasSolar: boolean; hasBattery: boolean; hasLowCarbon: boolean; solarName: NameMode; batteryName: NameMode },
     paths: SVGTemplateResult[], nodes: SVGTemplateResult[],
     fmt: (w: number | null) => string,
-  ): void {
-    if (!on.length) return;
+  ): Circle[] {
+    const placed: Circle[] = [];
+    if (!on.length) return placed;
 
     const { solar, battery, lowCarbon, grid, home } = g.nodes;
     const { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName } = shown;
@@ -421,6 +423,7 @@ export class PowerFlowMultiCard extends LitElement {
       on.filter((c) => c.parent === parent.entity).forEach((c, j) => {
         const s = placeSatellite(p, PILL_R, obstacles, vb, home);
         obstacles.circles.push(s);
+        placed.push(s);
         const d = Math.hypot(s.x - p.x, s.y - p.y);
         const ux = (s.x - p.x) / d;
         const uy = (s.y - p.y) / d;
@@ -434,6 +437,7 @@ export class PowerFlowMultiCard extends LitElement {
           { title: `${c.name}: ${fmt(c.w)}`, fontSize: this.energyMode ? pillFont(fmt(c.w), s.r, 8) : Math.min(8, s.r * 0.62), strokeWidth: 1.5 }));
       });
     });
+    return placed;
   }
 
   /** The entity a tap on a consumer opens: its energy counter in energy mode, when it has one. */
@@ -602,7 +606,7 @@ export class PowerFlowMultiCard extends LitElement {
     if (cfg.home?.show_consumers !== false && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
 
     const homeLayout = PowerFlowMultiCard.iconLayout(home, [], [13], 0.5);
-    this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, fmt);
+    const childCircles = this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, fmt);
 
     // Trim the empty band above the topmost circle or name, e.g. when no name sits above the drawing.
     // Solar pills count even while hidden, so the card does not change size as solar goes idle.
@@ -612,8 +616,16 @@ export class PowerFlowMultiCard extends LitElement {
     if (hasBattery && batteryName === 'outside') topmost.push(labelRect(g.labels.battery, 7).y0);
     const top = Math.max(0, Math.floor(Math.min(...topmost, ...this.labelRects.map((l) => l.y0)) - TOP_MARGIN));
 
+    // Fork: the horizontal drawing ends just past the rightmost thing drawn (fit-width.ts).
+    const outside = [...(hasSolar && solarName === 'outside' ? [labelRect(g.labels.solar, 5)] : []),
+      ...(hasBattery && batteryName === 'outside' ? [labelRect(g.labels.battery, 7)] : [])];
+    const width = cfg.layout === 'vertical' ? vb.width : fittedWidth(vb.width, [grid, home, ...(hasLowCarbon ? [lowCarbon] : []),
+      ...(hasSolar ? [solar, ...g.solarPills(r.solarSources.length)] : []), ...(hasBattery ? [battery, ...bankPills] : []),
+      ...g.slots(reservedConsumers(cfg), columns, namesOutside), ...slots, ...childCircles], [...this.labelRects, ...outside]);
+    const height = fittedHeight(vb.height, hasBattery ? bankPills : [], this.labelRects);
+
     return html`<ha-card>
-      <svg viewBox="0 ${top} ${vb.width} ${vb.height - top}" xmlns="http://www.w3.org/2000/svg" class=${cfg.bold ? 'bold' : ''}>
+      <svg viewBox="0 ${top} ${width} ${height - top}" xmlns="http://www.w3.org/2000/svg" class=${cfg.bold ? 'bold' : ''}>
         ${hasSolar && solarName === 'outside' ? this.outsideLabel(g.labels.solar, 'Solar') : nothing}
         ${hasBattery && batteryName === 'outside' ? this.outsideLabel(g.labels.battery, 'Battery') : nothing}
         ${paths}
@@ -626,7 +638,7 @@ export class PowerFlowMultiCard extends LitElement {
         </g>
         ${nodes}
         ${rings}
-        ${this.hoverLabel(vb.width)}
+        ${this.hoverLabel(width)}
       </svg>
       ${this.dashboardLink()}
     </ha-card>`;
