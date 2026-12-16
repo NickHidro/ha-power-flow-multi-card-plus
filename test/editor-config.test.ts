@@ -98,7 +98,7 @@ describe('device form', () => {
 });
 
 describe('withSection', () => {
-  const base: CardConfig = { type: 'custom:power-flow-multi-card', grid: { entity: 'sensor.g' }, home: { entity: 'sensor.h' } };
+  const base: CardConfig = { type: 'custom:power-flow-multi-card-plus', grid: { entity: 'sensor.g' }, home: { entity: 'sensor.h' } };
 
   it('sets and removes sections without touching the rest', () => {
     expect(withSection(base, 'low_carbon', { entity: 'sensor.f' })).toEqual({ ...base, low_carbon: { entity: 'sensor.f' } });

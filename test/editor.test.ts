@@ -5,7 +5,7 @@ import type { CardConfig } from '../src/types';
 type Editor = HTMLElement & { setConfig(c: CardConfig): void; hass: unknown; updateComplete: Promise<boolean> };
 
 const base: CardConfig = {
-  type: 'custom:power-flow-multi-card',
+  type: 'custom:power-flow-multi-card-plus',
   grid: { entity: 'sensor.grid' },
   solar: { entity: 'sensor.pv', sources: [{ entity: 'sensor.s1', name: 'S1' }] },
   battery: { banks: [{ power: 'sensor.b1', soc: 'sensor.soc1', invert: true }] },
@@ -16,7 +16,7 @@ const base: CardConfig = {
 };
 
 async function mount(config: CardConfig): Promise<{ el: Editor; changes: CardConfig[] }> {
-  const Card = customElements.get('power-flow-multi-card') as unknown as { getConfigElement(): Promise<HTMLElement> };
+  const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
   const el = (await Card.getConfigElement()) as Editor;
   const changes: CardConfig[] = [];
   el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));
@@ -52,7 +52,7 @@ function last(changes: CardConfig[]): CardConfig {
 describe('editor', () => {
   it('is returned by getConfigElement and fills the forms from the config', async () => {
     const { el } = await mount(base);
-    expect(el.tagName.toLowerCase()).toBe('power-flow-multi-card-editor');
+    expect(el.tagName.toLowerCase()).toBe('power-flow-multi-card-plus-editor');
     expect(form(el, 'grid').data).toEqual({ mode: 'single', entity: 'sensor.grid' });
     expect(form(el, 'bank-0').data).toMatchObject({ mode: 'single', power: 'sensor.b1', invert: true });
     expect(form(el, 'device-0').data).toMatchObject({ color: [255, 0, 0] });
@@ -274,14 +274,14 @@ describe('editor', () => {
   });
 
   it('does not throw on an incomplete config', async () => {
-    const { el } = await mount({ type: 'custom:power-flow-multi-card' } as CardConfig);
+    const { el } = await mount({ type: 'custom:power-flow-multi-card-plus' } as CardConfig);
     expect(form(el, 'grid').data).toEqual({ mode: 'single' });
   });
 });
 
 describe('getStubConfig', () => {
   it('picks a grid power sensor so the card picker preview works', () => {
-    const Card = customElements.get('power-flow-multi-card') as unknown as { getStubConfig(h?: unknown): CardConfig };
+    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getStubConfig(h?: unknown): CardConfig };
     const states = {
       'sensor.temp': { state: '20', attributes: { device_class: 'temperature' } },
       'sensor.pc_power': { state: '80', attributes: { device_class: 'power' } },

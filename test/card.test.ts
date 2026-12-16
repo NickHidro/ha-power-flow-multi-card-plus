@@ -13,7 +13,7 @@ function hass(states: Record<string, string>): HassLike {
 }
 
 const full: CardConfig = {
-  type: 'custom:power-flow-multi-card',
+  type: 'custom:power-flow-multi-card-plus',
   grid: { entity: 'sensor.grid' },
   low_carbon: { entity: 'sensor.fossil' },
   solar: { sources: [{ entity: 'sensor.s1', name: 'Telhado S' }, { entity: 'sensor.s2' }, { entity: 'sensor.s3' }] },
@@ -31,7 +31,7 @@ const fullStates = {
 };
 
 async function mount(config: CardConfig, states: Record<string, string>): Promise<Card> {
-  const el = document.createElement('power-flow-multi-card') as Card;
+  const el = document.createElement('power-flow-multi-card-plus') as Card;
   el.setConfig(config);
   el.hass = hass(states);
   document.body.appendChild(el);
@@ -349,7 +349,7 @@ describe('power-flow-multi-card', () => {
   });
 
   it('omits optional sections cleanly', async () => {
-    const el = await mount({ type: 'custom:power-flow-multi-card', grid: { entity: 'sensor.grid' } }, { 'sensor.grid': '100' });
+    const el = await mount({ type: 'custom:power-flow-multi-card-plus', grid: { entity: 'sensor.grid' } }, { 'sensor.grid': '100' });
     expect(q(el, '[data-node="battery"]')).toHaveLength(0);
     expect(q(el, '[data-node="solar"]')).toHaveLength(0);
     expect(q(el, '[data-node="low-carbon"]')).toHaveLength(0);
@@ -557,7 +557,7 @@ describe('power-flow-multi-card', () => {
   });
 
   it('rejects config without grid', () => {
-    const el = document.createElement('power-flow-multi-card') as Card;
+    const el = document.createElement('power-flow-multi-card-plus') as Card;
     expect(() => el.setConfig({ type: 'x' } as any)).toThrow('grid.entity is required');
   });
 });
@@ -598,7 +598,7 @@ describe('energy mode', () => {
   };
   const answer = (values: Record<string, number>) => vi.fn(async (m: any) => (m.statistic_id ? { change: values[m.statistic_id] } : {}));
   async function mountEnergy(config: CardConfig, callWS: (m: any) => Promise<unknown> = answer(kwh), states = fullStates): Promise<Card> {
-    const el = document.createElement('power-flow-multi-card') as Card;
+    const el = document.createElement('power-flow-multi-card-plus') as Card;
     el.setConfig(config);
     el.hass = { ...hass(states), callWS: callWS as HassLike['callWS'], config: { time_zone: 'UTC' } };
     document.body.appendChild(el);

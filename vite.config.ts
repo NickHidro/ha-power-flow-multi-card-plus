@@ -5,7 +5,7 @@ export default defineConfig({
     lib: {
       entry: 'src/power-flow-multi-card.ts',
       formats: ['es'],
-      fileName: () => 'power-flow-multi-card.js',
+      fileName: () => 'power-flow-multi-card-plus.js',
     },
     outDir: 'dist',
     emptyOutDir: true,

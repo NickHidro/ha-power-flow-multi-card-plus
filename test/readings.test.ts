@@ -10,7 +10,7 @@ function hass(states: Record<string, [string, string?]>): HassLike {
   return { states: out };
 }
 
-const base: CardConfig = { type: 'custom:power-flow-multi-card', grid: { entity: 'sensor.grid' } };
+const base: CardConfig = { type: 'custom:power-flow-multi-card-plus', grid: { entity: 'sensor.grid' } };
 
 describe('grid', () => {
   it('splits a signed entity', () => {

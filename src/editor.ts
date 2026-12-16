@@ -483,6 +483,6 @@ async function loadHaForm(): Promise<void> {
   }
 }
 
-if (!customElements.get('power-flow-multi-card-editor')) {
-  customElements.define('power-flow-multi-card-editor', PowerFlowMultiCardEditor);
+if (!customElements.get('power-flow-multi-card-plus-editor')) {
+  customElements.define('power-flow-multi-card-plus-editor', PowerFlowMultiCardEditor);
 }

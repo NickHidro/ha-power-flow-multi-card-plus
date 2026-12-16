@@ -107,7 +107,7 @@ export class PowerFlowMultiCard extends LitElement {
   private held = false;
 
   static getConfigElement(): HTMLElement {
-    return document.createElement('power-flow-multi-card-editor');
+    return document.createElement('power-flow-multi-card-plus-editor');
   }
 
   /** Picks a power sensor (preferably the grid's) so the card picker can show a preview. */
@@ -116,7 +116,7 @@ export class PowerFlowMultiCard extends LitElement {
       .filter(([id, s]) => id.startsWith('sensor.') && s.attributes?.device_class === 'power')
       .map(([id]) => id);
     const grid = power.find((id) => /grid|rede/.test(id)) ?? power[0] ?? 'sensor.grid_power';
-    return { type: 'custom:power-flow-multi-card', grid: { entity: grid } };
+    return { type: 'custom:power-flow-multi-card-plus', grid: { entity: grid } };
   }
 
   setConfig(config: CardConfig): void {
@@ -633,18 +633,18 @@ export class PowerFlowMultiCard extends LitElement {
   }
 }
 
-if (!customElements.get('power-flow-multi-card')) {
-  customElements.define('power-flow-multi-card', PowerFlowMultiCard);
+if (!customElements.get('power-flow-multi-card-plus')) {
+  customElements.define('power-flow-multi-card-plus', PowerFlowMultiCard);
 }
 
 declare global {
   interface Window { customCards?: { type: string; name: string; description?: string; preview?: boolean }[] }
 }
 window.customCards = window.customCards ?? [];
-if (!window.customCards.some((c) => c.type === 'power-flow-multi-card')) {
+if (!window.customCards.some((c) => c.type === 'power-flow-multi-card-plus')) {
   window.customCards.push({
-    type: 'power-flow-multi-card',
-    name: 'Power Flow Multi Card',
+    type: 'power-flow-multi-card-plus',
+    name: 'Power Flow Multi Card Plus',
     description: 'Power flow with multiple solar sources, battery banks and ranked consumers',
   });
 }

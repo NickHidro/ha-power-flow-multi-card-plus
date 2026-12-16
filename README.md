@@ -1,4 +1,11 @@
-# Power Flow Multi Card
+# Power Flow Multi Card Plus
+
+> **This is a fork** of [fapgomes/ha-power-flow-multi-card](https://github.com/fapgomes/ha-power-flow-multi-card)
+> with its own changes. It installs beside the original under its own names:
+> card type `custom:power-flow-multi-card-plus`, file `power-flow-multi-card-plus.js`.
+> Install it in HACS as a custom repository (category *Dashboard*):
+> `https://github.com/NickHidro/ha-power-flow-multi-card-plus`. In the examples below, use
+> `type: custom:power-flow-multi-card-plus`. The rest of this README is upstream's.
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:

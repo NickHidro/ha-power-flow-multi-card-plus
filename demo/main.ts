@@ -9,7 +9,7 @@ const devices = NAMES.map((name, i) => ({
 }));
 
 const base: Omit<CardConfig, 'consumers'> = {
-  type: 'custom:power-flow-multi-card',
+  type: 'custom:power-flow-multi-card-plus',
   grid: { entity: 'sensor.grid_power' },
   low_carbon: { entity: 'sensor.grid_fossil_fuel_percentage' },
   solar: { sources: [
@@ -82,7 +82,7 @@ function makeHass(): HassLike {
 }
 
 const cards = Object.entries(configs).map(([id, cfg]) => {
-  const el = document.createElement('power-flow-multi-card') as HTMLElement & { setConfig(c: CardConfig): void; hass: HassLike };
+  const el = document.createElement('power-flow-multi-card-plus') as HTMLElement & { setConfig(c: CardConfig): void; hass: HassLike };
   el.setConfig(cfg);
   document.getElementById(id)!.appendChild(el);
   return el;

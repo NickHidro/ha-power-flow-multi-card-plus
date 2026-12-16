@@ -31,8 +31,8 @@ describe('icons inside the SVG', () => {
   // WebKit draws a positioned element inside <foreignObject> without the SVG's viewBox scale
   // (WebKit bug 23113), so the icons land outside their circles in Safari.
   const mount = async (): Promise<Card> => {
-    const el = document.createElement('power-flow-multi-card') as Card;
-    el.setConfig({ type: 'custom:power-flow-multi-card', grid: { entity: 'sensor.grid' }, consumers: { devices: [{ entity: 'sensor.pc', icon: 'mdi:desktop-classic' }] } });
+    const el = document.createElement('power-flow-multi-card-plus') as Card;
+    el.setConfig({ type: 'custom:power-flow-multi-card-plus', grid: { entity: 'sensor.grid' }, consumers: { devices: [{ entity: 'sensor.pc', icon: 'mdi:desktop-classic' }] } });
     el.hass = { states: { 'sensor.grid': { state: '140', attributes: { unit_of_measurement: 'W' } }, 'sensor.pc': { state: '80', attributes: { unit_of_measurement: 'W' } } } };
     document.body.appendChild(el);
     await el.updateComplete;
