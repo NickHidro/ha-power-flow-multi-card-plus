@@ -45,7 +45,8 @@ const TEXT = {
     h_sort: 'A consumer only overtakes another after beating it by this margin for this long',
     h_device_min: 'Overrides the global minimum power when set',
     parent: 'Parent', h_parent: 'Shown as a small pill on the parent, whose value already includes this one',
-    secondary_entity: 'Secondary entity', h_secondary_entity: "Shown above the icon on the device's full-size circle, e.g. a car's charge",
+    soc_entity: 'Charge entity (tap on %)', h_soc_entity: "Opened by tapping the battery's %; with one bank, that bank's charge when empty",
+    secondary_entity: 'Secondary entity', h_secondary_entity: "Shown above the icon on the device's full-size circle, e.g. a car's charge; a tap on it opens this entity",
     secondary_unit: 'Secondary unit', h_secondary_unit: "The entity's own unit when empty",
     secondary_decimals: 'Secondary decimals', h_secondary_decimals: 'Up to 1 when empty',
     show_bank_names: 'Bank names', h_show_bank_names: "Each bank's name, on full-size bank circles",
@@ -92,7 +93,8 @@ const TEXT = {
     h_sort: 'Um consumo só ultrapassa outro se o superar por esta margem durante este tempo',
     h_device_min: 'Se preenchida, substitui a potência mínima global',
     parent: 'Mãe', h_parent: 'Aparece como pastilha na mãe, cujo valor já inclui este',
-    secondary_entity: 'Entidade secundária', h_secondary_entity: 'Aparece por cima do ícone no círculo de tamanho normal do aparelho, p. ex. a carga de um carro',
+    soc_entity: 'Entidade da carga (toque na %)', h_soc_entity: 'Aberta ao tocar na % da bateria; com um só banco, se vazia, a carga desse banco',
+    secondary_entity: 'Entidade secundária', h_secondary_entity: 'Aparece por cima do ícone no círculo de tamanho normal do aparelho, p. ex. a carga de um carro; tocar-lhe abre esta entidade',
     secondary_unit: 'Unidade secundária', h_secondary_unit: 'Se vazia, a unidade da própria entidade',
     secondary_decimals: 'Casas decimais secundárias', h_secondary_decimals: 'Se vazio, até 1',
     show_bank_names: 'Nomes dos bancos', h_show_bank_names: 'O nome de cada banco, nos círculos de banco de tamanho normal',
@@ -234,12 +236,12 @@ export class PowerFlowMultiCardEditor extends LitElement {
       const b = cfg.battery;
       const next = {
         banks, name_inside: b?.name_inside, show_name: b?.show_name, grid_link: b?.grid_link,
-        show_bank_names: b?.show_bank_names, bank_names_inside: b?.bank_names_inside,
+        show_bank_names: b?.show_bank_names, bank_names_inside: b?.bank_names_inside, soc_entity: b?.soc_entity,
         tap_action: b?.tap_action, hold_action: b?.hold_action, double_tap_action: b?.double_tap_action, ...patch,
       };
       this.emit(withSection(cfg, 'battery', next.banks.length
         ? { banks: next.banks, ...offOnly({ show_name: next.show_name, name_inside: next.name_inside, grid_link: next.grid_link, show_bank_names: next.show_bank_names }),
-          ...(next.bank_names_inside ? { bank_names_inside: true } : {}),
+          ...(next.bank_names_inside ? { bank_names_inside: true } : {}), ...compact({ soc_entity: next.soc_entity }),
           ...compact({ tap_action: next.tap_action, hold_action: next.hold_action, double_tap_action: next.double_tap_action }) }
         : undefined));
     };
@@ -404,11 +406,12 @@ export class PowerFlowMultiCardEditor extends LitElement {
         ${this.form('battery', {
           show_name: cfg.battery?.show_name !== false, name_inside: cfg.battery?.name_inside !== false, grid_link: cfg.battery?.grid_link !== false,
           show_bank_names: cfg.battery?.show_bank_names !== false, bank_names_inside: cfg.battery?.bank_names_inside === true,
-        }, [...nameOptions, { name: 'grid_link', selector: { boolean: {} }, helper: 'h_grid_link' },
+          ...compact({ soc_entity: cfg.battery?.soc_entity }),
+        }, [...nameOptions, { name: 'soc_entity', selector: { entity: {} }, helper: 'h_soc_entity' }, { name: 'grid_link', selector: { boolean: {} }, helper: 'h_grid_link' },
           { name: 'show_bank_names', selector: { boolean: {} }, helper: 'h_show_bank_names' },
           ...(cfg.battery?.show_bank_names !== false ? [{ name: 'bank_names_inside', selector: { boolean: {} }, helper: 'h_bank_names_inside' }] : [])],
           (v) => setBattery({ show_name: v.show_name, name_inside: v.name_inside, grid_link: v.grid_link,
-            show_bank_names: v.show_bank_names, bank_names_inside: v.bank_names_inside ?? cfg.battery?.bank_names_inside }), nameLabels)}
+            show_bank_names: v.show_bank_names, bank_names_inside: v.bank_names_inside ?? cfg.battery?.bank_names_inside, soc_entity: v.soc_entity }), nameLabels)}
         ${this.subPanel('banks', `${t('banks')} (${banks.length})`, this.list<BankConfig>('banks', banks,
           (b) => b.name || (typeof b.power === 'string' ? this.name(b.power, undefined) : ''),
           bankBody, setBanks, () => ({ power: '', soc: '' }), false))}

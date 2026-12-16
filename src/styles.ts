@@ -55,6 +55,11 @@ export const styles = css`
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+  /* Fork: invisible tap zone over a line that opens its own entity (tap-zones.ts). */
+  .tap-zone {
+    fill: transparent;
+    pointer-events: all;
+  }
   .bold text {
     font-weight: bold;
   }

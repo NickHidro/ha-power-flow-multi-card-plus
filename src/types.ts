@@ -66,6 +66,8 @@ export interface CardConfig {
     show_bank_names?: boolean;
     /** Fork: bank names inside the circles instead of below them (default false). */
     bank_names_inside?: boolean;
+    /** Fork: what a tap on the battery's % opens (default: the bank's charge when there is one bank). */
+    soc_entity?: string;
   };
   /** show_consumers: inner ring with the visible consumers' shares of home (default true). */
   home?: { entity?: string; energy?: string; show_consumers?: boolean };

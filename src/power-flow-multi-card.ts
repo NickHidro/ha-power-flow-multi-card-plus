@@ -7,6 +7,7 @@ import './editor';
 import { bankNameMode, bankPowerLine, FULL_BANK_R, insideNameLine } from './bank-pills';
 import { EnergyStore } from './energy';
 import { secondaryText } from './secondary-info';
+import { batterySocEntity, tapZone, tappedEntity } from './tap-zones';
 import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
 import { consumerMin, normalizeConfig, readEnergyState, readState } from './readings';
@@ -70,7 +71,8 @@ function segments(route: Pt[]): Obstacles['segments'] {
 
 let instanceCounter = 0;
 
-interface Line { text: string; color?: string; size?: number }
+/** entity (fork): a tap on this line opens that entity's more-info instead of the circle's (tap-zones.ts). */
+interface Line { text: string; color?: string; size?: number; entity?: string }
 
 const NAME_COLOR = 'var(--secondary-text-color)';
 /** Room kept above the topmost circle or name. */
@@ -300,13 +302,16 @@ export class PowerFlowMultiCard extends LitElement {
     const double = opts.doubleTap && opts.doubleTap.action !== 'none' ? opts.doubleTap : undefined;
     const runTap = () => (opts.tap ? this.runAction(opts.tap, entity) : this.moreInfo(entity));
     const key = `${kind}:${opts.nodeKey ?? entity ?? ''}`;
-    const tap = () => {
+    const tap = (e: Event) => {
       // The click that ends a hold is not a tap.
       if (hold && this.held) { this.held = false; return; }
       const pending = this.pendingTap;
       clearTimeout(this.tapTimer);
       this.tapTimer = undefined;
       this.pendingTap = undefined;
+      // Fork: a tap on a line's own tap zone opens that line's entity, at once (tap-zones.ts).
+      const zone = tappedEntity(e);
+      if (zone) { if (pending) pending.run(); this.moreInfo(zone); return; }
       // A tap on another node is no second tap: the one that was waiting acts now.
       if (pending && pending.key !== key) pending.run();
       if (!double) { runTap(); return; }
@@ -331,6 +336,8 @@ export class PowerFlowMultiCard extends LitElement {
       ${layout ? this.icon(c, opts.icon!, opts.iconColor ?? color, layout) : nothing}
       ${lines.map((l, i) => svg`<text class="value" x=${c.x} y=${lineY(i)} font-size=${l.size ?? fs}
           style=${l.color ? `fill:${l.color}` : ''}>${l.text}</text>`)}
+      <!-- Fork: tap zones go over the text, so a tap on the digits lands in them. -->
+      ${lines.map((l, i) => (l.entity ? tapZone(c, lineY(i), l.size ?? fs, l.entity, this.hass?.states[l.entity]?.attributes?.friendly_name) : nothing))}
       ${opts.label ? svg`<text class="label" x=${label.x} y=${label.y}
           style=${`text-anchor:${label.anchor}${opts.labelSize ? `;font-size:${opts.labelSize}px` : ''}`}>${opts.label}</text>` : nothing}
     </g>`;
@@ -560,7 +567,7 @@ export class PowerFlowMultiCard extends LitElement {
     }
     if (hasBattery) {
       nodes.push(this.node('battery', tapEntity(r.banks[0]?.entity, cfg.battery!.banks[0]?.energy?.discharge), battery, COLORS.batteryDischarge, [
-        { text: r.batterySoc === null ? DASH : `${Math.round(r.batterySoc)}%` },
+        { text: r.batterySoc === null ? DASH : `${Math.round(r.batterySoc)}%`, entity: batterySocEntity(cfg.battery) },
         // As in power-flow-card-plus: ↑ energy leaving the battery (discharge), ↓ entering it (charge).
         { text: `↑ ${fmt(r.batteryDischarge)}`, color: COLORS.batteryDischarge },
         { text: `↓ ${fmt(r.batteryCharge)}`, color: COLORS.batteryCharge },
@@ -580,7 +587,7 @@ export class PowerFlowMultiCard extends LitElement {
         const names = bankNameMode(cfg.battery);
         const w = energy ? (b.discharge ?? 0) - (b.charge ?? 0) : b.w;
         const lines: Line[] = full
-          ? [{ text: soc, size: 11 }, bankPowerLine(energy && b.discharge === null && b.charge === null ? null : w, fmt,
+          ? [{ text: soc, size: 11, entity: bank.soc }, bankPowerLine(energy && b.discharge === null && b.charge === null ? null : w, fmt,
             { discharge: COLORS.batteryDischarge, charge: COLORS.batteryCharge }),
           ...(names === 'inside' ? [insideNameLine(truncate(b.name, 12), NAME_COLOR)] : [])]
           : [{ text: soc }];
@@ -611,7 +618,7 @@ export class PowerFlowMultiCard extends LitElement {
       const info = cfg.consumers?.devices.find((d) => d.entity === c.entity)?.secondary_info;
       const second = big ? secondaryText(this.hass!, info) : undefined;
       const main: Line[] = inside ? [{ text: fmt(c.w) }, nameLine(name, Math.min(9, CONSUMER_NAME_WIDTH / (name.length * 0.55)))] : [{ text: fmt(c.w) }];
-      nodes.push(this.node('consumer', this.deviceEntity(cfg, c.entity), s, c.color, second === undefined ? main : [{ text: second, size: 11 }, ...main], {
+      nodes.push(this.node('consumer', this.deviceEntity(cfg, c.entity), s, c.color, second === undefined ? main : [{ text: second, size: 11, entity: info?.entity }, ...main], {
         label: outside ? truncate(c.name, s.col === undefined ? 16 : big ? 11 : 9) : undefined, labelSize: big ? undefined : 8,
         hoverName: showName ? undefined : c.name,
         title: `${c.name}: ${fmt(c.w)}${second === undefined ? '' : ` · ${second}`}`, labelBelow: s.labelBelow,

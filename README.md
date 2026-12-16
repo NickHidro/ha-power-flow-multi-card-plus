@@ -27,6 +27,11 @@
 >           decimals: 0                        # optional; up to 1 by default
 >   ```
 >   Also in the editor, on each device: "Secondary entity", "Secondary unit", "Secondary decimals".
+>- On full-size circles, a tap on a **charge or secondary value** opens that entity's more-info; a tap
+>   anywhere else on the circle opens the main entity (or runs its `tap_action`) as before. That covers a
+>   bank's charge (its `soc` sensor), a consumer's `secondary_info`, and the battery's combined %, which
+>   opens `battery.soc_entity` (editor: "Charge entity (tap on %)"), or with a single bank, that bank's
+>   charge. Hold and double tap are unchanged.
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:
