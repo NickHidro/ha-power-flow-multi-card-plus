@@ -45,6 +45,9 @@ const TEXT = {
     h_sort: 'A consumer only overtakes another after beating it by this margin for this long',
     h_device_min: 'Overrides the global minimum power when set',
     parent: 'Parent', h_parent: 'Shown as a small pill on the parent, whose value already includes this one',
+    show_bank_names: 'Bank names', h_show_bank_names: "Each bank's name, on full-size bank circles",
+    bank_names_inside: 'Bank names inside the circles', h_bank_names_inside: 'When off, each name goes under its circle',
+    h_bank_name: "Shown under or inside the bank's circle; the power sensor's name when empty",
     grid_link: 'Battery ↔ grid flows', h_grid_link: 'Turn off when the battery can neither charge from nor export to the grid; the line between them is hidden',
     actions: 'Interactions', tap: 'Tap action', hold: 'Hold action', double_tap: 'Double tap action',
     act_none: 'Nothing', act_more_info: 'More info', act_navigate: 'Navigate', act_url: 'Open URL',
@@ -86,6 +89,9 @@ const TEXT = {
     h_sort: 'Um consumo só ultrapassa outro se o superar por esta margem durante este tempo',
     h_device_min: 'Se preenchida, substitui a potência mínima global',
     parent: 'Mãe', h_parent: 'Aparece como pastilha na mãe, cujo valor já inclui este',
+    show_bank_names: 'Nomes dos bancos', h_show_bank_names: 'O nome de cada banco, nos círculos de banco de tamanho normal',
+    bank_names_inside: 'Nomes dos bancos dentro dos círculos', h_bank_names_inside: 'Desligado, cada nome fica por baixo do seu círculo',
+    h_bank_name: 'Aparece por baixo ou dentro do círculo do banco; se vazio, é o nome do sensor de potência',
     grid_link: 'Fluxos bateria ↔ rede', h_grid_link: 'Desligar se a bateria não carrega da rede nem exporta para ela; a linha entre as duas fica escondida',
     actions: 'Interações', tap: 'Ação ao tocar', hold: 'Ação ao manter premido', double_tap: 'Ação ao tocar duas vezes',
     act_none: 'Nada', act_more_info: 'Mais informações', act_navigate: 'Navegar', act_url: 'Abrir URL',
@@ -222,10 +228,12 @@ export class PowerFlowMultiCardEditor extends LitElement {
       const b = cfg.battery;
       const next = {
         banks, name_inside: b?.name_inside, show_name: b?.show_name, grid_link: b?.grid_link,
+        show_bank_names: b?.show_bank_names, bank_names_inside: b?.bank_names_inside,
         tap_action: b?.tap_action, hold_action: b?.hold_action, double_tap_action: b?.double_tap_action, ...patch,
       };
       this.emit(withSection(cfg, 'battery', next.banks.length
-        ? { banks: next.banks, ...offOnly({ show_name: next.show_name, name_inside: next.name_inside, grid_link: next.grid_link }),
+        ? { banks: next.banks, ...offOnly({ show_name: next.show_name, name_inside: next.name_inside, grid_link: next.grid_link, show_bank_names: next.show_bank_names }),
+          ...(next.bank_names_inside ? { bank_names_inside: true } : {}),
           ...compact({ tap_action: next.tap_action, hold_action: next.hold_action, double_tap_action: next.double_tap_action }) }
         : undefined));
     };
@@ -293,7 +301,7 @@ export class PowerFlowMultiCardEditor extends LitElement {
       .concat({ name: 'invert', selector: { boolean: {} } });
 
     const bankSchema = (f: BankForm): Schema[] => [
-      { name: 'name', selector: { text: {} } },
+      { name: 'name', selector: { text: {} }, helper: 'h_bank_name' },
       ...powerSchema(f.mode, [{ name: 'power', selector: sensor, helper: 'h_power' }],
         [{ name: 'charge', selector: sensor }, { name: 'discharge', selector: sensor }], t),
       { name: 'soc', selector: sensor },
@@ -386,8 +394,12 @@ export class PowerFlowMultiCardEditor extends LitElement {
       ${this.panel('battery', 'mdi:battery-high', html`
         ${this.form('battery', {
           show_name: cfg.battery?.show_name !== false, name_inside: cfg.battery?.name_inside !== false, grid_link: cfg.battery?.grid_link !== false,
-        }, [...nameOptions, { name: 'grid_link', selector: { boolean: {} }, helper: 'h_grid_link' }],
-          (v) => setBattery({ show_name: v.show_name, name_inside: v.name_inside, grid_link: v.grid_link }), nameLabels)}
+          show_bank_names: cfg.battery?.show_bank_names !== false, bank_names_inside: cfg.battery?.bank_names_inside === true,
+        }, [...nameOptions, { name: 'grid_link', selector: { boolean: {} }, helper: 'h_grid_link' },
+          { name: 'show_bank_names', selector: { boolean: {} }, helper: 'h_show_bank_names' },
+          ...(cfg.battery?.show_bank_names !== false ? [{ name: 'bank_names_inside', selector: { boolean: {} }, helper: 'h_bank_names_inside' }] : [])],
+          (v) => setBattery({ show_name: v.show_name, name_inside: v.name_inside, grid_link: v.grid_link,
+            show_bank_names: v.show_bank_names, bank_names_inside: v.bank_names_inside ?? cfg.battery?.bank_names_inside }), nameLabels)}
         ${this.subPanel('banks', `${t('banks')} (${banks.length})`, this.list<BankConfig>('banks', banks,
           (b) => b.name || (typeof b.power === 'string' ? this.name(b.power, undefined) : ''),
           bankBody, setBanks, () => ({ power: '', soc: '' }), false))}

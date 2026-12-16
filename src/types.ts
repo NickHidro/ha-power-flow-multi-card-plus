@@ -55,7 +55,13 @@ export interface CardConfig {
    * hold_action, double_tap_action: what a long press and a double tap do (default nothing).
    * Each bank takes the same three for its own pill, defaulting to that bank's power and state of charge.
    */
-  battery?: ActionsConfig & { banks: BankConfig[]; name_inside?: boolean; show_name?: boolean; grid_link?: boolean };
+  battery?: ActionsConfig & {
+    banks: BankConfig[]; name_inside?: boolean; show_name?: boolean; grid_link?: boolean;
+    /** Fork: each bank's name on full-size bank circles (default true). */
+    show_bank_names?: boolean;
+    /** Fork: bank names inside the circles instead of below them (default false). */
+    bank_names_inside?: boolean;
+  };
   /** show_consumers: inner ring with the visible consumers' shares of home (default true). */
   home?: { entity?: string; energy?: string; show_consumers?: boolean };
   consumers?: ConsumersConfig;

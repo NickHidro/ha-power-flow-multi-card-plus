@@ -6,6 +6,15 @@
 > Install it in HACS as a custom repository (category *Dashboard*):
 > `https://github.com/NickHidro/ha-power-flow-multi-card-plus`. In the examples below, use
 > `type: custom:power-flow-multi-card-plus`. The rest of this README is upstream's.
+>
+> **What the fork changes** (horizontal layout; the vertical layout is upstream's):
+> - The drawing fits the card: no empty strip on the right when the consumer columns aren't needed.
+>   Room is kept for every configured consumer (up to `consumers.max_visible`), so the card keeps its
+>   size as consumers come and go.
+> - Battery banks are full-size circles with their charge, an icon and their power (↑ discharging,
+>   ↓ charging). Two options under `battery:`, also in the editor:
+>   - `show_bank_names` (default `true`): each bank's `name`, or its power sensor's name.
+>   - `bank_names_inside` (default `false`): the names inside the circles instead of below them.
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:

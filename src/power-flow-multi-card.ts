@@ -4,6 +4,7 @@ import { computeFlows, totalsFromReadings, type Flows } from './flows';
 import { geometryFor, type Geometry, type Label } from './geometry';
 import { PILL_R, placeSatellite, type Circle, type Obstacles, type Pt, type Rect, type Slot } from './layout';
 import './editor';
+import { bankNameMode, bankPowerLine, FULL_BANK_R, insideNameLine } from './bank-pills';
 import { EnergyStore } from './energy';
 import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
@@ -573,10 +574,21 @@ export class PowerFlowMultiCard extends LitElement {
         const b = r.banks[i];
         const bank = cfg.battery!.banks[i];
         const soc = b.soc === null ? DASH : `${Math.round(b.soc)}%`;
-        nodes.push(this.node('bank', tapEntity(b.entity, bank.energy?.discharge), p, COLORS.batteryDischarge,
-          [{ text: soc }],
+        // Fork: full-size circles get the icon, the power and the name (bank-pills.ts).
+        const full = p.r >= FULL_BANK_R;
+        const names = bankNameMode(cfg.battery);
+        const w = energy ? (b.discharge ?? 0) - (b.charge ?? 0) : b.w;
+        const lines: Line[] = full
+          ? [{ text: soc, size: 11 }, bankPowerLine(energy && b.discharge === null && b.charge === null ? null : w, fmt,
+            { discharge: COLORS.batteryDischarge, charge: COLORS.batteryCharge }),
+          ...(names === 'inside' ? [insideNameLine(truncate(b.name, 12), NAME_COLOR)] : [])]
+          : [{ text: soc }];
+        nodes.push(this.node('bank', tapEntity(b.entity, bank.energy?.discharge), p, COLORS.batteryDischarge, lines,
           {
-            title: energy ? `${b.name}: ${soc} · ↑ ${fmt(b.discharge)} · ↓ ${fmt(b.charge)}` : `${b.name}: ${soc} · ${fmt(b.w)}`, fontSize: Math.min(10, p.r * 0.62), strokeWidth: 1.5,
+            title: energy ? `${b.name}: ${soc} · ↑ ${fmt(b.discharge)} · ↓ ${fmt(b.charge)}` : `${b.name}: ${soc} · ${fmt(b.w)}`,
+            fontSize: full ? 10 : Math.min(10, p.r * 0.62), strokeWidth: full ? 2 : 1.5,
+            ...(full ? { icon: batteryIcon(b.soc), iconColor: 'var(--primary-text-color)', iconScale: names === 'inside' ? 0.3 : 0.36, linesAboveIcon: 1 } : {}),
+            label: full && names === 'below' ? truncate(b.name, 14) : undefined, labelBelow: true,
             tap: bank.tap_action, hold: bank.hold_action, doubleTap: bank.double_tap_action, holdEntity: bank.soc, nodeKey: String(i),
           }));
       });

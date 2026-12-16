@@ -1,3 +1,4 @@
+import { BANK_ROW_OFFSET, bankRow } from './bank-pills';
 import {
   BANK_PILLS_Y, BASE_WIDTH, capacity as horizontalCapacity, consumerPath as horizontalPath, consumerRoute as horizontalRoute,
   consumerSlots as horizontalSlots, HEIGHT, NODES, pillRow, PILLS_MAX_WIDTH, SOLAR_PILLS_Y, viewBox as horizontalViewBox,
@@ -90,7 +91,8 @@ const horizontal: Geometry = (() => {
     consumerPath: (slot) => horizontalPath(slot, 0, 0, 0),
     consumerRoute: horizontalRoute,
     solarPills: (k) => pillRow(k, n.solar.x, SOLAR_PILLS_Y, PILLS_MAX_WIDTH),
-    bankPills: (k) => pillRow(k, n.battery.x, BANK_PILLS_Y, PILLS_MAX_WIDTH),
+    // Fork: full-size bank circles (bank-pills.ts).
+    bankPills: (k) => bankRow(k, n.battery.x, n.battery.y + n.battery.r + BANK_ROW_OFFSET),
     flows: {
       ...cross.flows,
       lowCarbonGrid: `M${n.lowCarbon.x},${n.lowCarbon.y + n.lowCarbon.r} L${n.grid.x},${n.grid.y - n.grid.r}`,
