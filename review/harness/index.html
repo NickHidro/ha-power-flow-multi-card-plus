@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  /* Colours sampled from Nick's HA screenshot (2026-12-16); text colours are HA's light defaults. */
+  html { --card-background-color:#ece8e3; --primary-text-color:#212121; --secondary-text-color:#727272; --divider-color:rgba(0,0,0,.12);
+         --ha-card-font-family: Roboto, Arial, sans-serif; }
+  body { margin:0; padding:12px; background:#e3dfda; font-family:Roboto, Arial, sans-serif; }
+  #host { display:grid; grid-template-columns:repeat(3, 400px); gap:12px; }
+  .cap { font:13px Roboto, Arial, sans-serif; color:#333; margin:4px 2px; }
+</style></head><body><div id="host"></div>
+<script type="module">
+// Stand-ins for Home Assistant's own elements, which only exist inside HA.
+customElements.define('ha-card', class extends HTMLElement { constructor(){ super(); this.attachShadow({mode:'open'}).innerHTML =
+  '<style>:host{display:block;background:var(--ha-card-background,var(--card-background-color));border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.08)}</style><slot></slot>'; } });
+customElements.define('ha-icon', class extends HTMLElement {
+  constructor(){ super(); this.attachShadow({mode:'open'}); }
+  set icon(v){ this._icon=v; this.draw(); } get icon(){ return this._icon; }
+  connectedCallback(){ this.draw(); }
+  draw(){ const name=(this._icon||'').replace('mdi:','').replace(/-([a-z0-9])/g,(_,c)=>c.toUpperCase()); const d=window.MDI?.['mdi'+name[0]?.toUpperCase()+name.slice(1)]||'';
+    this.shadowRoot.innerHTML=`<ha-svg-icon style="display:block;width:100%;height:100%"><svg viewBox="0 0 24 24" style="width:100%;height:100%;display:block" fill="currentColor"><path d="${d}"/></svg></ha-svg-icon>`; }
+});
+await import('./inline.js'); await import('./plus.js');
+const base = {"grid":{"entity":"sensor.solaredge_i1_m1_ac_power","invert":true,"show_name":false,"name_inside":false},"solar":{"entity":"sensor.solaredge_inverter_solar_generation_power","sources":[]},"battery":{"banks":[{"power":"sensor.solaredge_i1_b1_dc_power","soc":"sensor.solaredge_i1_b1_state_of_energy","name":"Solaredge","capacity":"sensor.solaredge_i1_b1_available_energy","invert":true},{"power":"sensor.foxess_invbatpower","soc":"sensor.foxess_battery_soc","name":"FoxESS","capacity":"sensor.foxess_bms_kwh_remaining"}],"show_name":false},"consumers":{"devices":[{"entity":"sensor.tapo_smart_plug_power","name":"TARS","color":"#29b6f6","icon":"mdi:car"}]},"home":{"entity":"sensor.house_load_corrected"}};
+const s=(v,u)=>({state:String(v),attributes:{unit_of_measurement:u}});
+const states=(car)=>({"sensor.solaredge_i1_m1_ac_power":s(0.175,'kW'),"sensor.solaredge_inverter_solar_generation_power":s(6300,'W'),"sensor.solaredge_i1_b1_dc_power":s(799,'W'),"sensor.solaredge_i1_b1_state_of_energy":s(50,'%'),"sensor.solaredge_i1_b1_available_energy":s(5,'kWh'),"sensor.foxess_invbatpower":s(-4.7,'kW'),"sensor.foxess_battery_soc":s(72,'%'),"sensor.foxess_bms_kwh_remaining":s(7,'kWh'),"sensor.tapo_smart_plug_power":s(car,'W'),"sensor.house_load_corrected":s(0.427,'kW')});
+const mk=(tag,cfg,car,caption)=>{const w=document.createElement('div');w.innerHTML=`<div class="cap">${caption}</div>`;const el=document.createElement(tag);el.setConfig({...cfg,type:'custom:'+tag});
+  el.hass={states:states(car),language:'en',locale:{language:'en',number_format:'language'},themes:{darkMode:false},callWS:async()=>({}),connection:{subscribeMessage:async()=>()=>{}}};w.appendChild(el);document.getElementById('host').appendChild(w);};
+const inside={...base,battery:{...base.battery,bank_names_inside:true}};
+for (const car of [0,1800]) { const t = car ? 'TARS charging' : 'TARS idle';
+  mk('power-flow-multi-card',base,car,`Your custom build · ${t}`); mk('power-flow-multi-card-plus',base,car,`Fork, names below · ${t}`); mk('power-flow-multi-card-plus',inside,car,`Fork, names inside · ${t}`); }
+</script></body></html>
