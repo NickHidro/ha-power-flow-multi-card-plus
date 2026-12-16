@@ -45,6 +45,9 @@ const TEXT = {
     h_sort: 'A consumer only overtakes another after beating it by this margin for this long',
     h_device_min: 'Overrides the global minimum power when set',
     parent: 'Parent', h_parent: 'Shown as a small pill on the parent, whose value already includes this one',
+    secondary_entity: 'Secondary entity', h_secondary_entity: "Shown above the icon on the device's full-size circle, e.g. a car's charge",
+    secondary_unit: 'Secondary unit', h_secondary_unit: "The entity's own unit when empty",
+    secondary_decimals: 'Secondary decimals', h_secondary_decimals: 'Up to 1 when empty',
     show_bank_names: 'Bank names', h_show_bank_names: "Each bank's name, on full-size bank circles",
     bank_names_inside: 'Bank names inside the circles', h_bank_names_inside: 'When off, each name goes under its circle',
     h_bank_name: "Shown under or inside the bank's circle; the power sensor's name when empty",
@@ -89,6 +92,9 @@ const TEXT = {
     h_sort: 'Um consumo só ultrapassa outro se o superar por esta margem durante este tempo',
     h_device_min: 'Se preenchida, substitui a potência mínima global',
     parent: 'Mãe', h_parent: 'Aparece como pastilha na mãe, cujo valor já inclui este',
+    secondary_entity: 'Entidade secundária', h_secondary_entity: 'Aparece por cima do ícone no círculo de tamanho normal do aparelho, p. ex. a carga de um carro',
+    secondary_unit: 'Unidade secundária', h_secondary_unit: 'Se vazia, a unidade da própria entidade',
+    secondary_decimals: 'Casas decimais secundárias', h_secondary_decimals: 'Se vazio, até 1',
     show_bank_names: 'Nomes dos bancos', h_show_bank_names: 'O nome de cada banco, nos círculos de banco de tamanho normal',
     bank_names_inside: 'Nomes dos bancos dentro dos círculos', h_bank_names_inside: 'Desligado, cada nome fica por baixo do seu círculo',
     h_bank_name: 'Aparece por baixo ou dentro do círculo do banco; se vazio, é o nome do sensor de potência',
@@ -323,6 +329,9 @@ export class PowerFlowMultiCardEditor extends LitElement {
       { name: 'min_power', selector: { number: { min: 0, mode: 'box', unit_of_measurement: 'W' } }, helper: 'h_device_min' },
       ...energyField('energy'),
       ...(energyMode ? [{ name: 'min_energy', selector: kwh, helper: 'h_device_min_energy' }] : []),
+      { name: 'secondary_entity', selector: { entity: {} }, helper: 'h_secondary_entity' },
+      { name: 'secondary_unit', selector: { text: {} }, helper: 'h_secondary_unit' },
+      { name: 'secondary_decimals', selector: { number: { min: 0, max: 6, mode: 'box' } }, helper: 'h_secondary_decimals' },
     ];
     // A child can hang from any other top-level device (one level only).
     const withParent = (d: DeviceConfig): Schema[] => [...deviceSchema, {

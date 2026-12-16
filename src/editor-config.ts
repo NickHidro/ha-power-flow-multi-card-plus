@@ -124,11 +124,13 @@ export function actionFromForm(f: Record<string, unknown>, key: ActionKey, fallb
 
 export interface DeviceForm {
   entity?: string; name?: string; icon?: string; color?: Rgb; min_power?: number; parent?: string; energy?: string; min_energy?: number;
+  secondary_entity?: string; secondary_unit?: string; secondary_decimals?: number;
 }
 
 export function deviceToForm(d: DeviceConfig): DeviceForm {
   return compact({
     entity: d.entity, name: d.name, color: hexToRgb(d.color), icon: d.icon, min_power: d.min_power, parent: d.parent, energy: d.energy, min_energy: d.min_energy,
+    secondary_entity: d.secondary_info?.entity, secondary_unit: d.secondary_info?.unit_of_measurement, secondary_decimals: d.secondary_info?.decimals,
   }) as DeviceForm;
 }
 
@@ -136,6 +138,14 @@ export function deviceFromForm(f: DeviceForm): DeviceConfig {
   return {
     entity: f.entity ?? '',
     ...compact({ name: f.name, color: rgbToHex(f.color), icon: f.icon, min_power: f.min_power, parent: f.parent, energy: f.energy, min_energy: f.min_energy }),
+    // Fork: the secondary entity's fields fold into secondary_info; its unit and decimals only count with an entity.
+    ...(f.secondary_entity ? {
+      secondary_info: {
+        entity: f.secondary_entity,
+        ...compact({ unit_of_measurement: f.secondary_unit }),
+        ...(typeof f.secondary_decimals === 'number' ? { decimals: f.secondary_decimals } : {}),
+      },
+    } : {}),
   };
 }
 

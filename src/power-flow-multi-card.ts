@@ -6,6 +6,7 @@ import { PILL_R, placeSatellite, type Circle, type Obstacles, type Pt, type Rect
 import './editor';
 import { bankNameMode, bankPowerLine, FULL_BANK_R, insideNameLine } from './bank-pills';
 import { EnergyStore } from './energy';
+import { secondaryText } from './secondary-info';
 import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
 import { consumerMin, normalizeConfig, readEnergyState, readState } from './readings';
@@ -606,10 +607,15 @@ export class PowerFlowMultiCard extends LitElement {
       const name = truncate(c.name, 11);
       const kids = children.filter((k) => k.parent === c.entity);
       if (kids.length && c.w) rings.push(this.shareRing(s, c.w, kids));
-      nodes.push(this.node('consumer', this.deviceEntity(cfg, c.entity), s, c.color, inside ? [{ text: fmt(c.w) }, nameLine(name, Math.min(9, CONSUMER_NAME_WIDTH / (name.length * 0.55)))] : [{ text: fmt(c.w) }], {
+      // Fork: a secondary value above the icon on full-size circles, sized like a bank's charge (secondary-info.ts).
+      const info = cfg.consumers?.devices.find((d) => d.entity === c.entity)?.secondary_info;
+      const second = big ? secondaryText(this.hass!, info) : undefined;
+      const main: Line[] = inside ? [{ text: fmt(c.w) }, nameLine(name, Math.min(9, CONSUMER_NAME_WIDTH / (name.length * 0.55)))] : [{ text: fmt(c.w) }];
+      nodes.push(this.node('consumer', this.deviceEntity(cfg, c.entity), s, c.color, second === undefined ? main : [{ text: second, size: 11 }, ...main], {
         label: outside ? truncate(c.name, s.col === undefined ? 16 : big ? 11 : 9) : undefined, labelSize: big ? undefined : 8,
         hoverName: showName ? undefined : c.name,
-        title: `${c.name}: ${fmt(c.w)}`, labelBelow: s.labelBelow, iconScale: inside ? 0.42 : undefined,
+        title: `${c.name}: ${fmt(c.w)}${second === undefined ? '' : ` · ${second}`}`, labelBelow: s.labelBelow,
+        iconScale: second === undefined ? (inside ? 0.42 : undefined) : (inside ? 0.3 : 0.36), linesAboveIcon: second === undefined ? 0 : 1,
         icon: big ? c.icon ?? 'mdi:flash' : undefined, fontSize: big ? 10 : 8,
       }));
     });

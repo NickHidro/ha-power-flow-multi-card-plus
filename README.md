@@ -15,6 +15,18 @@
 >   ↓ charging). Two options under `battery:`, also in the editor:
 >   - `show_bank_names` (default `true`): each bank's `name`, or its power sensor's name.
 >   - `bank_names_inside` (default `false`): the names inside the circles instead of below them.
+>- Each consumer can show a second entity above its icon, e.g. a car's charge, on full-size circles:
+>   ```yaml
+>   consumers:
+>     devices:
+>       - entity: sensor.car_charger_power
+>         name: Car
+>         secondary_info:
+>           entity: sensor.car_battery_level   # any entity
+>           unit_of_measurement: '%'           # optional; the entity's own unit by default
+>           decimals: 0                        # optional; up to 1 by default
+>   ```
+>   Also in the editor, on each device: "Secondary entity", "Secondary unit", "Secondary decimals".
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:

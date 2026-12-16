@@ -7,7 +7,12 @@ export interface BankEnergy { charge: string; discharge: string }
 export interface SolarSourceConfig { entity: string; name?: string; icon?: string; energy?: string }
 /** capacity: kWh, or an entity that reports it (Wh, kWh or MWh). */
 export interface BankConfig extends ActionsConfig { power: BankPower; soc: string; name?: string; capacity?: number | string; invert?: boolean; energy?: BankEnergy }
-export interface DeviceConfig { entity: string; name?: string; color?: string; icon?: string; min_power?: number; parent?: string; energy?: string; min_energy?: number }
+/** Fork: a second entity shown above a consumer's icon (e.g. a car's charge); unit and decimals optional. */
+export interface SecondaryInfoConfig { entity: string; unit_of_measurement?: string; decimals?: number }
+export interface DeviceConfig {
+  entity: string; name?: string; color?: string; icon?: string; min_power?: number; parent?: string; energy?: string; min_energy?: number;
+  secondary_info?: SecondaryInfoConfig;
+}
 
 /** What a tap, long press or double tap does; a subset of the Home Assistant actions. */
 export type ActionConfig =
