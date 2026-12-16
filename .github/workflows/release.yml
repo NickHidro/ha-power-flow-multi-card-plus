@@ -1,5 +1,5 @@
 # Builds Power Flow Multi Card Plus and attaches it to a GitHub release when a version tag
-# (v1.2.3) is pushed. HACS installs the card from that release asset. The job uses the token
+# (v1.2.3, or v1.2.3-beta.1 for a pre-release) is pushed. HACS installs the card from that release asset. The job uses the token
 # GitHub issues to every workflow run; no stored secret is needed.
 name: Release
 
@@ -43,11 +43,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      # A tag with a suffix (v0.2.0-beta.1) is a pre-release: HACS offers it only with
+      # "show beta versions" on for this repository, so it can be tested before the real one.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          pre=""
+          case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac
           gh release create "${GITHUB_REF_NAME}" dist/power-flow-multi-card-plus.js \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --generate-notes ${pre}
