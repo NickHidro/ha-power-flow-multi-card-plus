@@ -51,6 +51,7 @@ const TEXT = {
     h_unit_card: 'Auto shows W below 1 kW and kW above; energy mode always shows kWh',
     power_unit: 'Power unit', unit_inherit: 'Same as above', unit_inherit_card: 'Same as all circles', unit_inherit_battery: 'Same as the battery',
     unit_inherit_consumers: 'Same as consumers', unit_auto: 'Auto (W or kW)', unit_w: 'W', unit_kw: 'kW',
+    consumers_in_main_ring: 'Consumers in the main ring', h_consumers_in_main_ring: "Each consumer's share as part of home's outer ring, the sources sharing the rest; off: a separate inner ring",
     subtract_consumers: 'Subtract consumers', h_subtract_consumers: "Home's figure less the consumers that are on; the rings keep the whole home",
     secondary_entity: 'Secondary entity', h_secondary_entity: "Shown above the icon on the device's full-size circle, e.g. a car's charge; a tap on it opens this entity",
     secondary_unit: 'Secondary unit', h_secondary_unit: "The entity's own unit when empty",
@@ -105,6 +106,7 @@ const TEXT = {
     h_unit_card: 'Auto mostra W abaixo de 1 kW e kW acima; o modo de energia mostra sempre kWh',
     power_unit: 'Unidade de potência', unit_inherit: 'Igual ao de cima', unit_inherit_card: 'Igual a todos os círculos', unit_inherit_battery: 'Igual à bateria',
     unit_inherit_consumers: 'Igual aos consumos', unit_auto: 'Auto (W ou kW)', unit_w: 'W', unit_kw: 'kW',
+    consumers_in_main_ring: 'Consumos no anel principal', h_consumers_in_main_ring: 'A parte de cada consumo no anel exterior da casa, as fontes no resto; desligado: um anel interior à parte',
     subtract_consumers: 'Subtrair os consumos', h_subtract_consumers: 'O valor da casa sem os consumos ligados; os anéis mantêm a casa inteira',
     secondary_entity: 'Entidade secundária', h_secondary_entity: 'Aparece por cima do ícone no círculo de tamanho normal do aparelho, p. ex. a carga de um carro; tocar-lhe abre esta entidade',
     secondary_unit: 'Unidade secundária', h_secondary_unit: 'Se vazia, a unidade da própria entidade',
@@ -442,16 +444,18 @@ export class PowerFlowMultiCardEditor extends LitElement {
 
       ${this.panel('home', 'mdi:home', this.form('home', {
         ...compact({ entity: cfg.home?.entity, energy: cfg.home?.energy }), show_consumers: cfg.home?.show_consumers !== false,
-        subtract_consumers: cfg.home?.subtract_consumers === true,
+        subtract_consumers: cfg.home?.subtract_consumers === true, consumers_in_main_ring: cfg.home?.consumers_in_main_ring === true,
       },
         [{ name: 'entity', selector: sensor, helper: 'h_home' }, ...energyField('energy', 'h_home'),
           { name: 'show_consumers', selector: { boolean: {} }, helper: 'h_show_consumers' },
+          ...(cfg.home?.show_consumers !== false ? [{ name: 'consumers_in_main_ring', selector: { boolean: {} }, helper: 'h_consumers_in_main_ring' }] : []),
           { name: 'subtract_consumers', selector: { boolean: {} }, helper: 'h_subtract_consumers' }],
         (v) => {
           const home = {
             ...compact({ entity: v.entity as string | undefined, energy: v.energy as string | undefined }),
             ...offOnly({ show_consumers: v.show_consumers as boolean | undefined }),
             ...(v.subtract_consumers ? { subtract_consumers: true } : {}),
+            ...((v.consumers_in_main_ring ?? (this.config ?? cfg).home?.consumers_in_main_ring) ? { consumers_in_main_ring: true } : {}),
             ...compact({ power_unit: (this.config ?? cfg).home?.power_unit }),
           };
           this.emit(withSection(cfg, 'home', Object.keys(home).length ? home : undefined));

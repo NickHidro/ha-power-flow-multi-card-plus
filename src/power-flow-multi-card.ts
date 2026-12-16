@@ -8,6 +8,7 @@ import { bankNameMode, bankPowerLine, FULL_BANK_R, insideNameLine } from './bank
 import { EnergyStore } from './energy';
 import { secondaryText } from './secondary-info';
 import { circleUnits, formatPowerIn, homeFigure } from './power-units';
+import { homeArcs } from './home-ring';
 import { batterySocEntity, tapZone, tappedEntity } from './tap-zones';
 import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { ConsumerRanker } from './ranking';
@@ -381,6 +382,23 @@ export class PowerFlowMultiCard extends LitElement {
       })}`;
   }
 
+  /** Fork: home's outer ring with the consumers' arcs first and the sources sharing the rest (home-ring.ts). */
+  private homeMixRing(h: Circle, f: Flows, consumers: Readings['consumers'], homeW: number | null): SVGTemplateResult {
+    const circ = 2 * Math.PI * h.r;
+    const arcs = homeArcs([{ w: f.solarToHome, color: COLORS.solar }, { w: f.batteryToHome, color: COLORS.batteryDischarge },
+      { w: f.gridToHome, color: COLORS.gridImport }], consumers, homeW);
+    let offset = 0;
+    return svg`
+      <circle class="ring-bg" cx=${h.x} cy=${h.y} r=${h.r} stroke-width="4"></circle>
+      ${arcs.map((a) => {
+        const len = a.share * circ;
+        const seg = svg`<circle data-arc cx=${h.x} cy=${h.y} r=${h.r} fill="none" stroke=${a.color} stroke-width="4"
+          stroke-dasharray="0 ${offset} ${len} ${circ}" transform="rotate(-90 ${h.x} ${h.y})"></circle>`;
+        offset += len;
+        return seg;
+      })}`;
+  }
+
   /** Child consumers that are on: above zero and above their own (or the global) minimum power. */
   private static activeChildren(r: Readings, cfg: CardConfig): Readings['consumers'] {
     const devices = new Map((cfg.consumers?.devices ?? []).map((d) => [d.entity, d]));
@@ -635,7 +653,10 @@ export class PowerFlowMultiCard extends LitElement {
     });
 
     const shown = visible.filter((c) => (c.w ?? 0) > 0);
-    if (cfg.home?.show_consumers !== false && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
+    // Fork: with consumers_in_main_ring they go into home's outer ring instead of an inner one.
+    const consumersOn = cfg.home?.show_consumers !== false;
+    const inMain = consumersOn && cfg.home?.consumers_in_main_ring === true;
+    if (consumersOn && !inMain && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
 
     const homeLayout = PowerFlowMultiCard.iconLayout(home, [], [13], 0.5);
     const childCircles = this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, (entity) => fmtIn(units.device(entity)));
@@ -661,7 +682,7 @@ export class PowerFlowMultiCard extends LitElement {
         ${hasSolar && solarName === 'outside' ? this.outsideLabel(g.labels.solar, 'Solar') : nothing}
         ${hasBattery && batteryName === 'outside' ? this.outsideLabel(g.labels.battery, 'Battery') : nothing}
         ${paths}
-        ${this.homeRing(home, f)}
+        ${inMain ? this.homeMixRing(home, f, shown, homeW) : this.homeRing(home, f)}
         <g data-node="home" @click=${() => this.moreInfo(tapEntity(cfg.home?.entity, cfg.home?.energy))}>
           <title>Home</title>
           <circle class="bg" cx=${home.x} cy=${home.y} r=${home.r - 2}></circle>

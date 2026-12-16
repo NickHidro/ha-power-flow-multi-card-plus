@@ -83,6 +83,8 @@ export interface CardConfig {
     entity?: string; energy?: string; show_consumers?: boolean; power_unit?: PowerUnit;
     /** Fork: home's figure less the top-level consumers that are on (default false; the rings keep the whole home). */
     subtract_consumers?: boolean;
+    /** Fork: the consumers' shares as arcs of home's outer ring, the sources sharing the rest; no inner ring (default false). */
+    consumers_in_main_ring?: boolean;
   };
   consumers?: ConsumersConfig;
 }
