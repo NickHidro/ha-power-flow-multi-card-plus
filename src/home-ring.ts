@@ -4,8 +4,8 @@
  * Upstream draws home's thick outer ring in the colours of where its power comes from (solar,
  * battery, grid) and the consumers' shares in a thin inner ring. With `home.consumers_in_main_ring`,
  * the outer ring starts (clockwise from the top) with an arc per visible consumer, sized by its share
- * of home, and the rest of the ring keeps the source colours in their proportions; there is no inner
- * ring. `home.show_consumers: false` still leaves the consumers out.
+ * of home, and the rest of the ring keeps the source colours in their proportions. It is independent of
+ * the inner ring (`home.show_consumers`): either, both or neither can be on.
  */
 
 export interface Arc { share: number; color: string }

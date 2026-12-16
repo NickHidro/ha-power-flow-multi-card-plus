@@ -41,7 +41,8 @@
 >   every top-level consumer that is on, never below 0. The rings still show shares of the whole home.
 >- **`home.consumers_in_main_ring`** (default `false`; editor: Home → "Consumers in the main ring"): each
 >   visible consumer's share of home as an arc of home's outer ring, starting at the top, and the sources
->   (solar, battery, grid) sharing the rest in proportion, like a pie chart. There is no inner ring then.
+>   (solar, battery, grid) sharing the rest in proportion, like a pie chart. It is independent of the
+>   thin inner ring (`home.show_consumers`, editor "Consumers inner ring"): either, both or neither.
 
 Lovelace card for Home Assistant inspired by
 [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:

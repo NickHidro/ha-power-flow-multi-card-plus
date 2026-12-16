@@ -653,10 +653,9 @@ export class PowerFlowMultiCard extends LitElement {
     });
 
     const shown = visible.filter((c) => (c.w ?? 0) > 0);
-    // Fork: with consumers_in_main_ring they go into home's outer ring instead of an inner one.
-    const consumersOn = cfg.home?.show_consumers !== false;
-    const inMain = consumersOn && cfg.home?.consumers_in_main_ring === true;
-    if (consumersOn && !inMain && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
+    // Fork: the inner ring (show_consumers) and the consumers in home's outer ring (consumers_in_main_ring) are independent.
+    const inMain = cfg.home?.consumers_in_main_ring === true;
+    if (cfg.home?.show_consumers !== false && homeW !== null && homeW > 0 && shown.length) rings.push(this.shareRing(home, homeW, shown, 'home', 8));
 
     const homeLayout = PowerFlowMultiCard.iconLayout(home, [], [13], 0.5);
     const childCircles = this.childPills(g, cfg, children, visible, slots, vb, { solarPills, bankPills, hasSolar, hasBattery, hasLowCarbon, solarName, batteryName }, paths, nodes, (entity) => fmtIn(units.device(entity)));
